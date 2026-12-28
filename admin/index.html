@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SEMMA — Panel Administrativo</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/src/styles/base.css">
+  <link rel="stylesheet" href="/src/styles/admin.css">
+  <link rel="stylesheet" href="/src/styles/print.css">
+</head>
+<body>
+  <header class="brand-header no-print">
+    <div class="brand-header-inner">
+      <div class="brand-identity">
+        <img class="brand-logo" src="/assets/logo_editado_sin_fondo.png" alt="SEMMA Servicio Automotriz">
+        <div class="brand-meta">
+          <h1>SEMMA · Panel Administrativo</h1>
+          <p>Servicio Mecánico Martínez · Saltillo, Coahuila · Tel. 812.323.8270</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <a class="header-subtle-link" href="/">Portal público</a>
+        <span class="header-contact-pill" id="admin-user-pill" hidden></span>
+        <button type="button" class="btn btn-sm btn-dark-outline" id="btn-logout" hidden>Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== VISTA DE LOGIN ==================== -->
+  <section class="login-shell no-print" id="admin-login-view">
+    <div class="login-card">
+      <h2>Acceso exclusivo administrador</h2>
+      <p class="login-subtitle">Inicia sesión con tu cuenta administrativa de SEMMA en Supabase Auth.</p>
+
+      <div id="login-alert" class="alert alert-error" hidden role="alert" style="margin-bottom: 1rem;"></div>
+
+      <form id="admin-login-form" class="login-form" novalidate>
+        <div class="field">
+          <label for="login-email">Correo electrónico</label>
+          <input type="email" id="login-email" autocomplete="username" placeholder="admin@taller.com" required>
+        </div>
+
+        <div class="field">
+          <label for="login-password">Contraseña</label>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" id="btn-login-submit">
+          <span id="login-spinner" class="spinner" hidden aria-hidden="true"></span>
+          <span id="login-btn-label">Iniciar sesión</span>
+        </button>
+      </form>
+
+      <p class="login-note">
+        El acceso está restringido a cuentas autorizadas en <code>public.admin_users</code>. No existe registro público de administradores.
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================== DASHBOARD ADMINISTRATIVO ==================== -->
+  <main class="admin-main no-print" id="admin-dashboard-view" hidden>
+    <!-- KPIs -->
+    <section class="kpi-grid" aria-label="Resumen operativo">
+      <article class="kpi-card">
+        <span class="kpi-label">Clientes totales</span>
+        <strong class="kpi-value tabular" id="kpi-clients">0</strong>
+        <span class="kpi-hint" id="kpi-clients-breakdown">0 particulares · 0 flotillas</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Vehículos registrados</span>
+        <strong class="kpi-value tabular" id="kpi-vehicles">0</strong>
+        <span class="kpi-hint" id="kpi-vehicles-active">0 activos en taller</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Ingresos desde portal público</span>
+        <strong class="kpi-value tabular" id="kpi-public">0</strong>
+        <span class="kpi-hint">Con identificación privada</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Cotizado acumulado</span>
+        <strong class="kpi-value tabular" id="kpi-quoted">$0.00</strong>
+        <span class="kpi-hint">Gran total (con IVA 16%)</span>
+      </article>
+    </section>
+
+    <!-- Vista A: Directorio de Clientes -->
+    <section class="admin-panel" id="directory-view">
+      <div class="panel-topbar">
+        <div>
+          <h2>Directorio de clientes y flotillas</h2>
+          <p>Gestiona clientes particulares, flotillas, vehículos múltiples, cotizaciones y documentación privada.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-new-particular">+ Nuevo Particular</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-new-flotilla">+ Nueva Flotilla</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">Exportar CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Exportar JSON</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-all">Actualizar</button>
+        </div>
+      </div>
+
+      <div class="toolbar" role="search">
+        <div class="toolbar-search">
+          <label for="admin-search" class="sr-only">Buscar cliente, folio, teléfono o placas</label>
+          <input type="search" id="admin-search" placeholder="Buscar por nombre, razón social, folio, teléfono o placas...">
+        </div>
+        <div class="toolbar-select">
+          <label for="filter-tipo" class="sr-only">Filtrar por tipo</label>
+          <select id="filter-tipo">
+            <option value="todos">Todos los tipos</option>
+            <option value="particular">Particular</option>
+            <option value="flotilla">Flotilla</option>
+          </select>
+        </div>
+        <div class="toolbar-select">
+          <label for="filter-origen" class="sr-only">Filtrar por origen</label>
+          <select id="filter-origen">
+            <option value="todos">Todos los orígenes</option>
+            <option value="publico">Portal público</option>
+            <option value="admin">Alta manual</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="results-meta">
+        <span id="directory-count">Cargando expedientes...</span>
+        <span id="directory-loading" hidden><span class="spinner"></span> Sincronizando con Supabase...</span>
+      </div>
+
+      <div class="table-scroll" id="directory-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Cliente / Razón social</th>
+              <th>Tipo y origen</th>
+              <th>Contacto</th>
+              <th>Vehículos / Placas</th>
+              <th class="col-right">Cotizado</th>
+              <th class="col-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="directory-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" id="directory-empty" hidden>
+        <h4>No se encontraron clientes</h4>
+        <p>Ajusta los filtros de búsqueda o registra un nuevo cliente particular o flotilla.</p>
+      </div>
+    </section>
+
+    <!-- Vista B: Expediente Multi-Vehículo de Cliente -->
+    <section class="admin-panel" id="dossier-view" hidden>
+      <div id="dossier-content"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer no-print">
+    <strong>SEMMA Servicio Automotriz</strong> · Almacenamiento privado con RLS y URLs firmadas temporales (15 min)
+  </footer>
+
+  <!-- ==================== MODALES ==================== -->
+  <!-- Modal genérico para formularios (Cliente, Persona, Vehículo, Editar concepto) -->
+  <div class="modal-backdrop no-print" id="form-modal" hidden role="dialog" aria-modal="true" aria-labelledby="form-modal-title">
+    <div class="modal-card modal-md" id="form-modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="form-modal-title">Formulario</h3>
+        <button type="button" class="btn-icon-close" data-close-modal="form-modal" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="form-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal Lightbox para imágenes privadas -->
+  <div class="modal-backdrop no-print" id="lightbox-modal" hidden role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 class="modal-title" id="lightbox-title">Vista ampliada</h3>
+        <button type="button" class="btn-icon-close" data-close-modal="lightbox-modal" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="lightbox-body" style="text-align:center;"></div>
+      <div class="modal-footer">
+        <a id="lightbox-open-tab" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" hidden>Abrir en pestaña</a>
+        <button type="button" class="btn btn-primary btn-sm" data-close-modal="lightbox-modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Vista Previa e Impresión (Carta Responsiva / Cotización) -->
+  <div class="modal-backdrop no-print" id="print-modal" hidden role="dialog" aria-modal="true" aria-labelledby="print-modal-title">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 class="modal-title" id="print-modal-title">Vista previa de impresión</h3>
+        <button type="button" class="btn-icon-close" data-close-modal="print-modal" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="print-modal-body"></div>
+      <div class="modal-footer" id="print-modal-footer">
+        <label class="checkbox-row" id="print-id-annex-toggle-wrap" hidden style="padding: 0.4rem 0.7rem; margin-right: auto;">
+          <input type="checkbox" id="print-id-annex-toggle">
+          <span>Incluir hoja anexa de control interno con identificación oficial (anverso y reverso)</span>
+        </label>
+        <button type="button" class="btn btn-secondary" data-close-modal="print-modal">Cerrar</button>
+        <button type="button" class="btn btn-primary" id="btn-execute-print">Imprimir / Guardar PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmación -->
+  <div class="modal-backdrop no-print" id="confirm-modal" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="confirm-modal-title">Confirmar eliminación</h3>
+        <button type="button" class="btn-icon-close" data-close-modal="confirm-modal" aria-label="Cancelar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-message"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirm-modal">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-action">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escenario exclusivo de impresión (@media print) -->
+  <div class="print-stage" id="print-stage" aria-hidden="true"></div>
+
+  <div class="toast-container no-print" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/src/admin/main.js"></script>
+</body>
+</html>

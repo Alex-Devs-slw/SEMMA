@@ -1,0 +1,315 @@
+/* ============================================================================
+ * Parte 3: Vistas Imprimibles (Carta Responsiva y Cotización)
+ * Fondo blanco monocromático (negro y grises) tamaño Carta, ahorro de tóner
+ * ============================================================================ */
+
+.print-stage {
+  display: none;
+}
+
+.print-preview-sheet {
+  background: #ffffff;
+  color: #000000;
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.42;
+  padding: 1.25rem;
+  border: 1px solid #d5dbe3;
+}
+
+.print-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 2px solid #000000;
+  margin-bottom: 0.75rem;
+}
+
+.print-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.print-logo {
+  height: 54px;
+  width: auto;
+  object-fit: contain;
+  filter: grayscale(100%) contrast(115%);
+}
+
+.print-shop-name {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #000000;
+  letter-spacing: 0.02em;
+}
+
+.print-shop-meta {
+  font-size: 9.5px;
+  color: #333333;
+  margin-top: 2px;
+}
+
+.print-doc-meta {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.print-doc-type {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #000000;
+}
+
+.print-folio {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #000000;
+  border: 1.5px solid #000000;
+  padding: 2px 8px;
+  display: inline-block;
+  margin-top: 3px;
+}
+
+.print-date {
+  font-size: 9.5px;
+  color: #333333;
+  margin-top: 3px;
+}
+
+.print-section-title {
+  background: #f0f0f0;
+  color: #000000;
+  border: 1px solid #000000;
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 7px;
+  margin-top: 0.65rem;
+  margin-bottom: 0.4rem;
+}
+
+.print-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 0.9rem;
+}
+
+.print-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem 0.75rem;
+}
+
+.print-field {
+  border-bottom: 1px solid #cccccc;
+  padding: 2px 0 3px;
+}
+
+.print-field span {
+  display: block;
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #444444;
+  font-weight: 600;
+}
+
+.print-field strong {
+  display: block;
+  font-size: 10.5px;
+  color: #000000;
+  font-weight: 600;
+}
+
+.print-box-text {
+  border: 1px solid #888888;
+  padding: 6px 8px;
+  min-height: 36px;
+  font-size: 10px;
+  color: #000000;
+  white-space: pre-wrap;
+}
+
+.print-clauses {
+  margin: 0.35rem 0 0.5rem 1.1rem;
+  padding: 0;
+  font-size: 9.5px;
+  color: #111111;
+}
+
+.print-clauses li {
+  margin-bottom: 3px;
+}
+
+.print-consent-box {
+  border: 1px solid #000000;
+  padding: 6px 8px;
+  margin-top: 0.5rem;
+  font-size: 9.5px;
+  background: #fafafa;
+}
+
+.print-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+.print-sig-col {
+  text-align: center;
+  font-size: 9.5px;
+  color: #222222;
+}
+
+.print-sig-line {
+  border-bottom: 1px solid #000000;
+  height: 28px;
+  margin-bottom: 4px;
+}
+
+.print-quote-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.45rem;
+  font-size: 10px;
+}
+
+.print-quote-table th,
+.print-quote-table td {
+  border: 1px solid #444444;
+  padding: 5px 6px;
+}
+
+.print-quote-table th {
+  background: #efefef;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 9px;
+  text-align: left;
+}
+
+.print-quote-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.print-totals-box {
+  margin-top: 0.65rem;
+  margin-left: auto;
+  width: 280px;
+  border: 1.5px solid #000000;
+}
+
+.print-totals-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid #cccccc;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-totals-row:last-child {
+  border-bottom: 0;
+  background: #efefef;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.print-footer-note {
+  margin-top: 0.75rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #888888;
+  font-size: 9px;
+  color: #333333;
+  text-align: center;
+}
+
+.print-page-break {
+  page-break-before: always;
+  break-before: page;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 2px dashed #666666;
+}
+
+.print-id-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+  margin-top: 0.5rem;
+}
+
+.print-id-frame {
+  border: 1px solid #000000;
+  padding: 6px;
+  text-align: center;
+}
+
+.print-id-frame img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 4px;
+}
+
+.print-id-frame span {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #222222;
+}
+
+@page {
+  size: letter portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print,
+  .brand-header,
+  .admin-main,
+  .public-main,
+  .login-shell,
+  .site-footer,
+  .toast-container,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .print-stage {
+    display: block !important;
+  }
+
+  .print-preview-sheet {
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-page-break {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: 0 !important;
+  }
+}

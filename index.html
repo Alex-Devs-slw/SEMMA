@@ -3,407 +3,262 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SEMMA Servicio Automotriz — Registro de Clientes</title>
-
-  <!--
-    CAMBIO MANUAL DE ESTILO (Paleta 1: Monocromático y Metálico | Paleta 2: Vintage y Polícromo)
-    Deja activa únicamente UNA de las siguientes tres líneas:
-  -->
-  <link id="theme-stylesheet" rel="stylesheet" href="css1.css">
-  <!-- <link rel="stylesheet" href="css2.css"> -->
-  <!-- <link rel="stylesheet" href="css3.css"> -->
+  <title>SEMMA Servicio Automotriz — Registro de Cliente</title>
+  <meta name="description" content="Registro en mostrador y desde celular para clientes de SEMMA Servicio Automotriz en Saltillo, Coahuila.">
+  <link rel="stylesheet" href="/src/styles/base.css">
+  <link rel="stylesheet" href="/src/styles/public.css">
 </head>
 <body>
-  <div class="app-shell">
-
-    <!-- ==================== ENCABEZADO / MEMBRETE ==================== -->
-    <header class="site-header">
-      <div class="header-inner">
-        <div class="brand-lockup">
-          <div class="brand-emblem" aria-hidden="true">
-            <img class="logo" src="recursos/logo_editado_sin_fondo.png" alt="Logo del taller">
-          </div>
-        </div>
-
-        <div class="header-meta">
-          <span class="header-tag">Registro de Clientes</span>
-          <p class="header-contact">
-            <span class="meta-sep" aria-hidden="true"></span>
-            <span>Saltillo, Coahuila</span>
-          </p>
-          <div class="theme-switcher">
-            <label for="theme-select">Tema visual</label>
-            <select id="theme-select" aria-label="Seleccionar tema visual">
-              <option value="1">Tema 1</option>
-              <option value="2">Tema 2</option>
-              <option value="3">Tema 3</option>
-            </select>
-          </div>
-          <p class="header-subnote">Servicio Mecánico Martínez · Prototipo</p>
+  <header class="brand-header">
+    <div class="brand-header-inner">
+      <div class="brand-identity">
+        <img class="brand-logo" src="/assets/logo_editado_sin_fondo.png" alt="SEMMA Servicio Automotriz">
+        <div class="brand-meta">
+          <h1>SEMMA Servicio Automotriz</h1>
+          <p>Servicio Mecánico Martínez · Francisco de Quevedo 1392, Col. La Madrid, Saltillo, Coah.</p>
         </div>
       </div>
-    </header>
+      <div class="header-right">
+        <span class="header-contact-pill">Tel. / WhatsApp: <strong>812.323.8270</strong></span>
+        <a class="header-subtle-link" href="/admin/">Panel administrativo</a>
+      </div>
+    </div>
+  </header>
 
-    <!-- ==================== INDICADORES (KPI) ==================== -->
-    <section class="kpi-strip" aria-label="Resumen operativo del taller">
-      <article class="kpi-card">
-        <span class="kpi-label">Clientes registrados</span>
-        <strong class="kpi-value" id="kpi-total">0</strong>
-        <span class="kpi-hint">Total en base local</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">Vehículos activos</span>
-        <strong class="kpi-value" id="kpi-activos">0</strong>
-        <span class="kpi-hint">En recepción o proceso</span>
-      </article>
-      <article class="kpi-card">
-        <span class="kpi-label">En revisión / diagnóstico</span>
-        <strong class="kpi-value" id="kpi-revision">0</strong>
-        <span class="kpi-hint">Pendientes de dictamen</span>
-      </article>
-      <article class="kpi-card kpi-card-highlight">
-        <span class="kpi-label">Listos para entrega</span>
-        <strong class="kpi-value" id="kpi-listos">0</strong>
-        <span class="kpi-hint">Por notificar al cliente</span>
-      </article>
+  <main class="public-main">
+    <div class="public-intro" id="public-intro">
+      <span class="public-kicker">Registro de ingreso en mostrador o celular</span>
+      <h2>Registro de cliente y entrega de vehículo</h2>
+      <p>Completa tus datos y los de la persona que entrega o recibe la unidad. La información se resguarda de forma privada para uso exclusivo del taller.</p>
+    </div>
+
+    <div id="config-warning" class="alert alert-error" hidden></div>
+
+    <!-- Formulario público -->
+    <form id="public-registration-form" novalidate>
+      <!-- Campo honeypot anti-spam -->
+      <div class="honeypot-field" aria-hidden="true">
+        <label for="website">Sitio web</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <!-- 1.1 Datos del Cliente Particular -->
+      <section class="public-card" aria-labelledby="sec-cliente-title">
+        <div class="section-header">
+          <span class="section-num">1</span>
+          <div>
+            <h3 id="sec-cliente-title">Datos del cliente particular</h3>
+            <p>Campos marcados con * son obligatorios.</p>
+          </div>
+        </div>
+
+        <div class="public-grid">
+          <div class="field span-2">
+            <label for="cli-nombre">Nombre completo <span class="req">*</span></label>
+            <input type="text" id="cli-nombre" name="nombre_o_razon_social" placeholder="Ej. Carlos Hernández Ruiz" required autocomplete="name" maxlength="160">
+            <span class="field-error" data-for="cli-nombre"></span>
+          </div>
+
+          <div class="field">
+            <label for="cli-telefono">Teléfono / WhatsApp (10 dígitos) <span class="req">*</span></label>
+            <input type="tel" id="cli-telefono" name="telefono" placeholder="Ej. 844 555 0192" required autocomplete="tel" inputmode="tel" maxlength="20">
+            <span class="field-error" data-for="cli-telefono"></span>
+          </div>
+
+          <div class="field">
+            <label for="cli-correo">Correo electrónico <span class="req">*</span></label>
+            <input type="email" id="cli-correo" name="correo" placeholder="nombre@correo.com" required autocomplete="email" maxlength="160">
+            <span class="field-error" data-for="cli-correo"></span>
+          </div>
+
+          <div class="field">
+            <label for="cli-rfc">RFC (opcional, para factura CFDI)</label>
+            <input type="text" id="cli-rfc" name="rfc" placeholder="Ej. HERC850312ABC" maxlength="13" autocomplete="off">
+            <span class="field-hint">12 o 13 caracteres alfanuméricos en mayúsculas.</span>
+            <span class="field-error" data-for="cli-rfc"></span>
+          </div>
+
+          <div class="field">
+            <label for="cli-domicilio">Domicilio / Colonia (opcional)</label>
+            <input type="text" id="cli-domicilio" name="domicilio" placeholder="Ej. Col. República, Saltillo" maxlength="240" autocomplete="street-address">
+            <span class="field-error" data-for="cli-domicilio"></span>
+          </div>
+
+          <div class="field span-2">
+            <label class="checkbox-row" for="cli-terminos">
+              <input type="checkbox" id="cli-terminos" name="acepta_terminos" required>
+              <span>
+                He leído y acepto los
+                <button type="button" class="btn-link open-legal-modal">Términos, Condiciones, Carta Responsiva y Aviso de Privacidad</button>
+                de SEMMA Servicio Automotriz. <span class="req">*</span>
+              </span>
+            </label>
+            <span class="field-error" data-for="cli-terminos"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1.2 Persona que Entrega y/o Recibe -->
+      <section class="public-card" aria-labelledby="sec-persona-title">
+        <div class="section-header">
+          <span class="section-num">2</span>
+          <div>
+            <h3 id="sec-persona-title">Persona que entrega y/o recibe el vehículo</h3>
+            <p>Se requiere identificación oficial vigente (INE, licencia o pasaporte) por ambos lados.</p>
+          </div>
+        </div>
+
+        <div class="public-grid">
+          <div class="field span-2">
+            <label class="checkbox-row" for="es-mismo-cliente">
+              <input type="checkbox" id="es-mismo-cliente" name="es_mismo_cliente">
+              <span><strong>¿Es la misma persona que el cliente titular?</strong> (Precarga el nombre automáticamente)</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label for="per-nombre">Nombre completo de quien entrega y/o recibe <span class="req">*</span></label>
+            <input type="text" id="per-nombre" name="persona_nombre" placeholder="Nombre completo" required maxlength="160">
+            <span class="field-error" data-for="per-nombre"></span>
+          </div>
+
+          <div class="field">
+            <label for="per-rol">Rol en el servicio <span class="req">*</span></label>
+            <select id="per-rol" name="persona_rol" required>
+              <option value="ambos" selected>Entrega y recibe</option>
+              <option value="entrega">Entrega vehículo</option>
+              <option value="recibe">Recibe vehículo</option>
+            </select>
+            <span class="field-error" data-for="per-rol"></span>
+          </div>
+
+          <div class="span-2 id-upload-grid">
+            <!-- Anverso -->
+            <div class="id-upload-box" id="box-id-front">
+              <div>
+                <div class="id-upload-title">Anverso de identificación oficial <span class="req">*</span></div>
+                <div class="id-upload-sub">Frente de INE, licencia o pasaporte vigente. Se comprime automáticamente.</div>
+              </div>
+
+              <input type="file" id="input-front-camera" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+              <input type="file" id="input-front-file" accept="image/jpeg,image/png,image/webp" hidden>
+
+              <div class="id-preview-wrap" id="preview-wrap-front" hidden>
+                <img id="preview-img-front" alt="Vista previa anverso de identificación">
+              </div>
+              <div class="id-preview-meta" id="meta-front" hidden>
+                <span id="meta-front-text"></span>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-front">Quitar</button>
+              </div>
+              <div class="upload-status-row" id="status-front" hidden>
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Optimizando imagen...</span>
+              </div>
+
+              <div class="id-upload-buttons">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-front-camera">Tomar foto</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-front-file">Elegir archivo</button>
+              </div>
+              <span class="field-error" data-for="id-front"></span>
+            </div>
+
+            <!-- Reverso -->
+            <div class="id-upload-box" id="box-id-back">
+              <div>
+                <div class="id-upload-title">Reverso de la misma identificación <span class="req">*</span></div>
+                <div class="id-upload-sub">Parte trasera legible del mismo documento oficial.</div>
+              </div>
+
+              <input type="file" id="input-back-camera" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+              <input type="file" id="input-back-file" accept="image/jpeg,image/png,image/webp" hidden>
+
+              <div class="id-preview-wrap" id="preview-wrap-back" hidden>
+                <img id="preview-img-back" alt="Vista previa reverso de identificación">
+              </div>
+              <div class="id-preview-meta" id="meta-back" hidden>
+                <span id="meta-back-text"></span>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-back">Quitar</button>
+              </div>
+              <div class="upload-status-row" id="status-back" hidden>
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Optimizando imagen...</span>
+              </div>
+
+              <div class="id-upload-buttons">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-back-camera">Tomar foto</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-back-file">Elegir archivo</button>
+              </div>
+              <span class="field-error" data-for="id-back"></span>
+            </div>
+          </div>
+
+          <div class="field span-2">
+            <label class="checkbox-row" for="per-terminos">
+              <input type="checkbox" id="per-terminos" name="persona_acepta_terminos" required>
+              <span>
+                Confirmo como persona que entrega y/o recibe que he leído y acepto los
+                <button type="button" class="btn-link open-legal-modal">Términos, Condiciones y Aviso de Privacidad</button>
+                de SEMMA Servicio Automotriz, incluyendo el resguardo privado de mi identificación oficial para acreditar la entrega/recepción del vehículo. <span class="req">*</span>
+              </span>
+            </label>
+            <span class="field-error" data-for="per-terminos"></span>
+          </div>
+        </div>
+      </section>
+
+      <div id="submit-error-banner" class="alert alert-error" hidden role="alert"></div>
+
+      <div class="submit-area">
+        <button type="submit" class="btn btn-primary btn-lg" id="btn-submit-public">
+          <span id="btn-submit-spinner" class="spinner" hidden aria-hidden="true"></span>
+          <span id="btn-submit-label">Enviar registro</span>
+        </button>
+
+        <div class="privacy-footnote" id="privacy-footnote"></div>
+      </div>
+    </form>
+
+    <!-- Pantalla de confirmación -->
+    <section class="success-card" id="public-success" hidden aria-live="polite">
+      <div class="success-icon" aria-hidden="true">✓</div>
+      <div>
+        <h2>Registro completado correctamente</h2>
+        <p class="success-meta">Guarda o muestra este folio en recepción para vincular tu vehículo al expediente.</p>
+      </div>
+      <div class="success-folio-box">
+        <span>Folio asignado</span>
+        <strong class="tabular" id="success-folio">REG-0000</strong>
+      </div>
+      <p class="success-meta">
+        Registrado el <strong class="tabular" id="success-datetime">—</strong><br>
+        SEMMA Servicio Automotriz · Tel./WhatsApp: <strong>812.323.8270</strong>
+      </p>
+      <button type="button" class="btn btn-primary btn-lg" id="btn-new-registration">
+        Iniciar nuevo registro
+      </button>
     </section>
+  </main>
 
-    <!-- ==================== ÁREA PRINCIPAL ==================== -->
-    <main class="workspace">
+  <footer class="site-footer">
+    <strong>SEMMA Servicio Automotriz</strong> (Servicio Mecánico Martínez) · Francisco de Quevedo 1392, Col. La Madrid, Saltillo, Coahuila · Tel. 812.323.8270
+  </footer>
 
-      <!-- PANEL 1: FORMULARIO DE REGISTRO Y EDICIÓN -->
-      <section class="panel form-panel" id="seccion-formulario" aria-labelledby="form-heading">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title" id="form-heading">Nuevo registro de cliente</h2>
-            <p class="panel-description">Captura los datos del titular, vehículo e ingreso al taller. Los campos con * son obligatorios.</p>
-          </div>
-          <div class="folio-badge" id="folio-preview-box">
-            <span class="folio-label">Folio</span>
-            <strong id="folio-preview">REG-0001</strong>
-          </div>
-        </div>
-
-        <form id="client-form" novalidate>
-          <input type="hidden" id="record-id" value="">
-
-          <!-- Datos del Cliente -->
-          <fieldset class="form-fieldset">
-            <legend class="fieldset-legend">1. Datos del cliente</legend>
-            <div class="form-grid">
-              <div class="field field-span-2">
-                <label for="cliente-nombre">Nombre completo <span class="req" aria-hidden="true">*</span></label>
-                <input type="text" id="cliente-nombre" name="clienteNombre" placeholder="Ej. Carlos Hernández Ruiz" required autocomplete="name">
-                <span class="field-error" data-for="cliente-nombre"></span>
-              </div>
-
-              <div class="field">
-                <label for="cliente-telefono">Teléfono / WhatsApp <span class="req" aria-hidden="true">*</span></label>
-                <input type="tel" id="cliente-telefono" name="clienteTelefono" placeholder="Ej. 844 555 0192" required autocomplete="tel">
-                <span class="field-error" data-for="cliente-telefono"></span>
-              </div>
-
-              <div class="field">
-                <label for="cliente-correo">Correo electrónico</label>
-                <input type="email" id="cliente-correo" name="clienteCorreo" placeholder="cliente@correo.com" autocomplete="email">
-                <span class="field-error" data-for="cliente-correo"></span>
-              </div>
-
-              <div class="field">
-                <label for="cliente-rfc">RFC (opcional, para CFDI)</label>
-                <input type="text" id="cliente-rfc" name="clienteRfc" placeholder="Ej. HERC850312ABC" maxlength="13">
-                <span class="field-error" data-for="cliente-rfc"></span>
-              </div>
-
-              <div class="field">
-                <label for="cliente-direccion">Colonia o dirección</label>
-                <input type="text" id="cliente-direccion" name="clienteDireccion" placeholder="Ej. Col. República, Saltillo">
-              </div>
-            </div>
-          </fieldset>
-
-          <!-- Datos del Vehículo -->
-          <fieldset class="form-fieldset">
-            <legend class="fieldset-legend">2. Datos del vehículo</legend>
-            <div class="form-grid">
-              <div class="field">
-                <label for="vehiculo-marca">Marca <span class="req" aria-hidden="true">*</span></label>
-                <input type="text" id="vehiculo-marca" name="vehiculoMarca" placeholder="Ej. Nissan, Ford, Chevrolet" required>
-                <span class="field-error" data-for="vehiculo-marca"></span>
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-modelo">Modelo <span class="req" aria-hidden="true">*</span></label>
-                <input type="text" id="vehiculo-modelo" name="vehiculoModelo" placeholder="Ej. March, F-150, Silverado" required>
-                <span class="field-error" data-for="vehiculo-modelo"></span>
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-anio">Año <span class="req" aria-hidden="true">*</span></label>
-                <input type="number" id="vehiculo-anio" name="vehiculoAnio" placeholder="Ej. 2020" min="1950" max="2028" required>
-                <span class="field-error" data-for="vehiculo-anio"></span>
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-color">Color</label>
-                <input type="text" id="vehiculo-color" name="vehiculoColor" placeholder="Ej. Blanco, Rojo óxido, Gris">
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-placas">Placas <span class="req" aria-hidden="true">*</span></label>
-                <input type="text" id="vehiculo-placas" name="vehiculoPlacas" placeholder="Ej. FKP-482-A" required>
-                <span class="field-error" data-for="vehiculo-placas"></span>
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-vin">N.º de serie (VIN)</label>
-                <input type="text" id="vehiculo-vin" name="vehiculoVin" placeholder="17 caracteres (opcional)" maxlength="17">
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-km">Kilometraje actual</label>
-                <input type="number" id="vehiculo-km" name="vehiculoKm" placeholder="Ej. 84500" min="0" step="100">
-              </div>
-
-              <div class="field">
-                <label for="vehiculo-combustible">Nivel de combustible</label>
-                <select id="vehiculo-combustible" name="vehiculoCombustible">
-                  <option value="Reserva">Reserva</option>
-                  <option value="1/4">1/4 de tanque</option>
-                  <option value="1/2" selected>1/2 tanque</option>
-                  <option value="3/4">3/4 de tanque</option>
-                  <option value="Lleno">Lleno</option>
-                </select>
-              </div>
-            </div>
-          </fieldset>
-
-          <!-- Ingreso y Presupuesto Inicial -->
-          <fieldset class="form-fieldset">
-            <legend class="fieldset-legend">3. Recepción, servicio y estimado</legend>
-            <div class="form-grid">
-              <div class="field">
-                <label for="servicio-fecha">Fecha de ingreso <span class="req" aria-hidden="true">*</span></label>
-                <input type="date" id="servicio-fecha" name="servicioFecha" required>
-                <span class="field-error" data-for="servicio-fecha"></span>
-              </div>
-
-              <div class="field">
-                <label for="servicio-entrega">Entrega estimada</label>
-                <input type="date" id="servicio-entrega" name="servicioEntrega">
-              </div>
-
-              <div class="field">
-                <label for="servicio-tipo">Tipo de servicio</label>
-                <select id="servicio-tipo" name="servicioTipo">
-                  <option value="Preventivo">Preventivo</option>
-                  <option value="Correctivo" selected>Correctivo</option>
-                  <option value="Diagnóstico">Diagnóstico</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <label for="servicio-estatus">Estatus</label>
-                <select id="servicio-estatus" name="servicioEstatus">
-                  <option value="En recepción">En recepción</option>
-                  <option value="En revisión">En revisión</option>
-                  <option value="Autorizado">Autorizado</option>
-                  <option value="En reparación">En reparación</option>
-                  <option value="Listo para entrega">Listo para entrega</option>
-                  <option value="Entregado">Entregado</option>
-                </select>
-              </div>
-
-              <div class="field field-span-2">
-                <label for="servicio-motivo">Falla reportada / servicio solicitado <span class="req" aria-hidden="true">*</span></label>
-                <textarea id="servicio-motivo" name="servicioMotivo" rows="3" placeholder="Ej. Afinación mayor, alineación y balanceo, revisión de frenos delanteros y ruido en suspensión." required></textarea>
-                <span class="field-error" data-for="servicio-motivo"></span>
-              </div>
-
-              <div class="field">
-                <label for="costo-refacciones">Refacciones estimadas (MXN)</label>
-                <input type="number" id="costo-refacciones" name="costoRefacciones" min="0" step="0.01" value="0" placeholder="0.00">
-              </div>
-
-              <div class="field">
-                <label for="costo-mano-obra">Mano de obra estimada (MXN)</label>
-                <input type="number" id="costo-mano-obra" name="costoManoObra" min="0" step="0.01" value="0" placeholder="0.00">
-              </div>
-
-              <div class="field field-span-2 checkbox-field">
-                <label class="checkbox-label" for="aplicar-iva">
-                  <input type="checkbox" id="aplicar-iva" name="aplicarIva" checked>
-                  <span>Desglosar IVA del 16 % sobre el presupuesto estimado</span>
-                </label>
-              </div>
-
-              <div class="field field-span-2">
-                <div class="estimate-summary" aria-live="polite">
-                  <div class="estimate-row">
-                    <span>Subtotal</span>
-                    <strong id="calc-subtotal">$0.00</strong>
-                  </div>
-                  <div class="estimate-row">
-                    <span>IVA (16 %)</span>
-                    <strong id="calc-iva">$0.00</strong>
-                  </div>
-                  <div class="estimate-row estimate-total">
-                    <span>Total estimado (MXN)</span>
-                    <strong id="calc-total">$0.00</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div class="field field-span-2">
-                <label for="servicio-notas">Observaciones / garantía / qué no incluye</label>
-                <textarea id="servicio-notas" name="servicioNotas" rows="2" placeholder="Ej. Trabajos adicionales requieren autorización previa del cliente. Garantía de 30 días en mano de obra."></textarea>
-              </div>
-            </div>
-          </fieldset>
-
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary" id="btn-submit">Registrar cliente</button>
-            <button type="button" class="btn btn-secondary" id="btn-reset">Limpiar formulario</button>
-            <button type="button" class="btn btn-ghost" id="btn-cancel-edit" hidden>Cancelar edición</button>
-          </div>
-        </form>
-      </section>
-
-      <!-- PANEL 2: DIRECTORIO DE CLIENTES Y VEHÍCULOS -->
-      <section class="panel directory-panel" aria-labelledby="directory-heading">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title" id="directory-heading">Directorio de clientes registrados</h2>
-            <p class="panel-description">Consulta, filtra, edita o imprime la ficha de recepción de cada vehículo.</p>
-          </div>
-          <div class="panel-header-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">Exportar CSV</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-print-list">Imprimir lista</button>
-          </div>
-        </div>
-
-        <!-- Barra de búsqueda y filtros -->
-        <div class="toolbar" role="search" aria-label="Filtrar registros">
-          <div class="search-box">
-            <label for="search-input" class="sr-only">Buscar cliente, teléfono, placas, vehículo o folio</label>
-            <input type="search" id="search-input" placeholder="Buscar por folio, cliente, teléfono, placa, VIN o vehículo...">
-          </div>
-
-          <div class="filter-group">
-            <label for="filter-status" class="sr-only">Filtrar por estatus</label>
-            <select id="filter-status">
-              <option value="TODOS">Todos los estatus</option>
-              <option value="En recepción">En recepción</option>
-              <option value="En revisión">En revisión</option>
-              <option value="Autorizado">Autorizado</option>
-              <option value="En reparación">En reparación</option>
-              <option value="Listo para entrega">Listo para entrega</option>
-              <option value="Entregado">Entregado</option>
-            </select>
-
-            <label for="filter-tipo" class="sr-only">Filtrar por tipo de servicio</label>
-            <select id="filter-tipo">
-              <option value="TODOS">Todos los tipos</option>
-              <option value="Preventivo">Preventivo</option>
-              <option value="Correctivo">Correctivo</option>
-              <option value="Diagnóstico">Diagnóstico</option>
-            </select>
-
-            <label for="sort-by" class="sr-only">Ordenar registros</label>
-            <select id="sort-by">
-              <option value="fecha-desc">Más recientes primero</option>
-              <option value="fecha-asc">Más antiguos primero</option>
-              <option value="nombre-asc">Cliente (A–Z)</option>
-              <option value="total-desc">Mayor presupuesto</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="results-bar">
-          <span id="results-count">Mostrando 0 de 0 registros</span>
-          <div class="results-actions">
-            <button type="button" class="btn-link" id="btn-seed-demo">Cargar datos de ejemplo</button>
-            <span class="meta-sep" aria-hidden="true">|</span>
-            <button type="button" class="btn-link btn-link-danger" id="btn-clear-all">Vaciar registros</button>
-          </div>
-        </div>
-
-        <!-- Tabla responsiva -->
-        <div class="table-wrapper">
-          <table class="records-table" id="records-table">
-            <thead>
-              <tr>
-                <th>Folio / Ingreso</th>
-                <th>Cliente</th>
-                <th>Vehículo</th>
-                <th>Tipo y estatus</th>
-                <th class="col-num">Total est.</th>
-                <th class="col-actions">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="records-tbody">
-              <!-- Filas generadas dinámicamente por app.js -->
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Estado vacío -->
-        <div class="empty-state" id="empty-state" hidden>
-          <p class="empty-title">Sin registros para mostrar</p>
-          <p class="empty-text">Registra un nuevo cliente con el formulario o ajusta los filtros de búsqueda.</p>
-        </div>
-      </section>
-
-    </main>
-
-    <!-- ==================== PIE DE PÁGINA ==================== -->
-    <footer class="site-footer">
-      <p><strong>SEMMA Servicio Automotriz</strong> (Servicio Mecánico Martínez) · Saltillo, Coahuila</p>
-    </footer>
-
-  </div>
-
-  <!-- ==================== MODAL: FICHA DE CLIENTE ==================== -->
-  <div class="modal-backdrop" id="detail-modal" hidden role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+  <!-- Modal de Términos, Carta Responsiva y Aviso de Privacidad -->
+  <div class="modal-backdrop" id="legal-modal" hidden role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
     <div class="modal-card modal-lg">
       <div class="modal-header">
-        <div>
-          <span class="modal-kicker">Hoja de recepción y registro</span>
-          <h3 class="modal-title" id="detail-modal-title">Ficha de cliente</h3>
-        </div>
-        <button type="button" class="btn-close" id="btn-close-detail" aria-label="Cerrar ficha">&times;</button>
+        <h3 class="modal-title" id="legal-modal-title">Términos, Carta Responsiva y Aviso de Privacidad</h3>
+        <button type="button" class="btn-icon-close" id="btn-close-legal" aria-label="Cerrar">&times;</button>
       </div>
-      <div class="modal-body detail-sheet" id="detail-sheet-content">
-        <!-- Contenido generado dinámicamente -->
-      </div>
+      <div class="modal-body" id="legal-modal-body"></div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-primary" id="btn-print-detail">Imprimir ficha</button>
-        <button type="button" class="btn btn-secondary" id="btn-edit-from-detail">Editar registro</button>
-        <button type="button" class="btn btn-ghost" id="btn-close-detail-footer">Cerrar</button>
+        <button type="button" class="btn btn-primary" id="btn-close-legal-footer">Entendido</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL: CONFIRMACIÓN ==================== -->
-  <div class="modal-backdrop" id="confirm-modal" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
-    <div class="modal-card modal-sm">
-      <div class="modal-header">
-        <h3 class="modal-title" id="confirm-title">Confirmar acción</h3>
-        <button type="button" class="btn-close" id="btn-close-confirm" aria-label="Cancelar">&times;</button>
-      </div>
-      <div class="modal-body">
-        <p id="confirm-message">¿Deseas continuar con esta acción?</p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-danger" id="btn-confirm-ok">Confirmar</button>
-        <button type="button" class="btn btn-secondary" id="btn-confirm-cancel">Cancelar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== NOTIFICACIONES TOAST ==================== -->
   <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="app.js"></script>
+  <script type="module" src="/src/public/main.js"></script>
 </body>
 </html>
