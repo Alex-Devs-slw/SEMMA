@@ -164,7 +164,8 @@
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-card);
+  background: var(--surface-input);
+  color: var(--ink-950);
   font-size: 0.88rem;
 }
 
@@ -385,9 +386,9 @@
 }
 
 .vehicle-tab.active {
-  background: var(--ink-950);
-  color: #ffffff;
-  border-color: var(--ink-950);
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border-color: var(--accent-primary);
 }
 
 .vehicle-section-card {
@@ -507,9 +508,9 @@
 }
 
 .quote-total-tile.grand {
-  background: var(--ink-950);
-  color: #ffffff;
-  border-color: var(--ink-950);
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border-color: var(--accent-primary);
 }
 
 .quote-total-tile span {
@@ -606,7 +607,8 @@
   font-size: 0.8rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: #ffffff;
+  background: var(--surface-input);
+  color: var(--ink-950);
 }
 
 .receipt-list {
@@ -653,4 +655,101 @@
   margin: 0 auto;
   border-radius: var(--radius-sm);
   background: #0f1216;
+}
+
+/* ---------- Órdenes de trabajo / historial de servicios ---------- */
+.vehicle-identity-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1.05rem;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--ink-950);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  margin-bottom: 1rem;
+}
+
+.vehicle-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  font-size: 0.82rem;
+  color: var(--ink-600);
+  margin-top: 0.25rem;
+}
+
+.service-history-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.service-pill {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  padding: 0.45rem 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-800);
+}
+
+.service-pill.active {
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border-color: var(--accent-primary);
+}
+
+.service-pill .pill-sub {
+  font-weight: 500;
+  opacity: 0.8;
+  font-size: 0.76rem;
+}
+
+/* ---------- Bloque REPUVE debajo del campo VIN ---------- */
+.repuve-box {
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--ink-900);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.repuve-box-text {
+  font-size: 0.78rem;
+  color: var(--ink-700);
+  line-height: 1.4;
+}
+
+.repuve-box-text a {
+  color: var(--ink-950);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.vin-counter {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.vin-counter.ok {
+  color: var(--status-success-ink);
+}
+
+.vin-counter.warn {
+  color: var(--status-danger-ink);
 }

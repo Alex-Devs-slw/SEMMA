@@ -20,6 +20,15 @@
         </div>
       </div>
       <div class="header-right">
+        <div class="theme-picker">
+          <label for="theme-select">Tema</label>
+          <select id="theme-select" aria-label="Seleccionar tema visual">
+            <option value="claro">Platino (Claro)</option>
+            <option value="oscuro">Metálico (Oscuro)</option>
+            <option value="vintage">Taller Vintage (Oscuro)</option>
+            <option value="vintage_claro">Taller Vintage (Claro)</option>
+          </select>
+        </div>
         <a class="header-subtle-link" href="/">Portal público</a>
         <span class="header-contact-pill" id="admin-user-pill" hidden></span>
         <button type="button" class="btn btn-sm btn-dark-outline" id="btn-logout" hidden>Cerrar sesión</button>
@@ -200,6 +209,10 @@
         <label class="checkbox-row" id="print-id-annex-toggle-wrap" hidden style="padding: 0.4rem 0.7rem; margin-right: auto;">
           <input type="checkbox" id="print-id-annex-toggle">
           <span>Incluir hoja anexa de control interno con identificación oficial (anverso y reverso)</span>
+        </label>
+        <label class="checkbox-row" id="print-prices-toggle-wrap" hidden style="padding: 0.4rem 0.7rem; margin-right: auto;">
+          <input type="checkbox" id="print-prices-toggle">
+          <span>Mostrar precios/importes en la Orden de Trabajo (desmarcar para copia del técnico)</span>
         </label>
         <button type="button" class="btn btn-secondary" data-close-modal="print-modal">Cerrar</button>
         <button type="button" class="btn btn-primary" id="btn-execute-print">Imprimir / Guardar PDF</button>

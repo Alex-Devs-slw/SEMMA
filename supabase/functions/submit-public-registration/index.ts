@@ -253,6 +253,21 @@ Deno.serve(async (req: Request) => {
   const personaAceptaTerminos = parseBooleanField(
     formData.get("persona_acepta_terminos"),
   );
+  const fechaEntregaRaw = String(
+    formData.get("fecha_entrega_recepcion") || "",
+  ).trim();
+  let fechaEntregaIso = new Date().toISOString();
+  if (fechaEntregaRaw) {
+    const parsedDate = new Date(fechaEntregaRaw);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return jsonResponse(
+        { error: "La fecha de entrega o recepción no es válida." },
+        400,
+        corsHeaders,
+      );
+    }
+    fechaEntregaIso = parsedDate.toISOString();
+  }
 
   if (personaNombre.length < 3 || personaNombre.length > 160) {
     return jsonResponse(
@@ -392,6 +407,7 @@ Deno.serve(async (req: Request) => {
         id_back_path: backPath,
         acepta_terminos: true,
         terminos_aceptados_at: serverNow,
+        fecha_entrega_recepcion: fechaEntregaIso,
       });
 
     if (personError) {

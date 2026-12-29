@@ -20,6 +20,15 @@
       </div>
       <div class="header-right">
         <span class="header-contact-pill">Tel. / WhatsApp: <strong>812.323.8270</strong></span>
+        <div class="theme-picker">
+          <label for="theme-select">Tema</label>
+          <select id="theme-select" aria-label="Seleccionar tema visual">
+            <option value="claro">Platino (Claro)</option>
+            <option value="oscuro">Metálico (Oscuro)</option>
+            <option value="vintage">Taller Vintage (Oscuro)</option>
+            <option value="vintage_claro">Taller Vintage (Claro)</option>
+          </select>
+        </div>
         <a class="header-subtle-link" href="/admin/">Panel administrativo</a>
       </div>
     </div>
@@ -88,8 +97,8 @@
             <label class="checkbox-row" for="cli-terminos">
               <input type="checkbox" id="cli-terminos" name="acepta_terminos" required>
               <span>
-                He leído y acepto los
-                <button type="button" class="btn-link open-legal-modal">Términos, Condiciones, Carta Responsiva y Aviso de Privacidad</button>
+                He leído el Aviso de Privacidad y otorgo mi consentimiento expreso (Art. 7 LFPDPPP 2025) aceptando los
+                <button type="button" class="btn-link open-legal-modal">Términos de Uso, Carta Responsiva y Aviso de Privacidad Integral</button>
                 de SEMMA Servicio Automotriz. <span class="req">*</span>
               </span>
             </label>
@@ -130,6 +139,13 @@
               <option value="recibe">Recibe vehículo</option>
             </select>
             <span class="field-error" data-for="per-rol"></span>
+          </div>
+
+          <div class="field span-2">
+            <label for="per-fecha">Fecha y hora de entrega / recepción <span class="req">*</span></label>
+            <input type="datetime-local" id="per-fecha" name="fecha_entrega_recepcion" required>
+            <span class="field-hint">Se completa automáticamente con la fecha y hora actual (puedes ajustarla si es necesario).</span>
+            <span class="field-error" data-for="per-fecha"></span>
           </div>
 
           <div class="span-2 id-upload-grid">
@@ -196,9 +212,9 @@
             <label class="checkbox-row" for="per-terminos">
               <input type="checkbox" id="per-terminos" name="persona_acepta_terminos" required>
               <span>
-                Confirmo como persona que entrega y/o recibe que he leído y acepto los
-                <button type="button" class="btn-link open-legal-modal">Términos, Condiciones y Aviso de Privacidad</button>
-                de SEMMA Servicio Automotriz, incluyendo el resguardo privado de mi identificación oficial para acreditar la entrega/recepción del vehículo. <span class="req">*</span>
+                Confirmo como persona que entrega y/o recibe que he leído y otorgo mi consentimiento expreso (Art. 7 LFPDPPP 2025) aceptando los
+                <button type="button" class="btn-link open-legal-modal">Términos de Uso y Aviso de Privacidad Integral</button>
+                de SEMMA Servicio Automotriz, incluyendo el resguardo privado de anverso y reverso de mi identificación oficial únicamente para acreditar la entrega/recepción del vehículo. <span class="req">*</span>
               </span>
             </label>
             <span class="field-error" data-for="per-terminos"></span>
@@ -214,7 +230,12 @@
           <span id="btn-submit-label">Enviar registro</span>
         </button>
 
-        <div class="privacy-footnote" id="privacy-footnote"></div>
+        <div class="privacy-footnote" id="privacy-footnote">
+          <span id="privacy-footnote-text"></span>
+          <span>
+            Consulte el <button type="button" class="btn-link open-legal-modal">Aviso de Privacidad Integral</button> aquí mismo o en la recepción física del taller.
+          </span>
+        </div>
       </div>
     </form>
 
@@ -227,7 +248,7 @@
       </div>
       <div class="success-folio-box">
         <span>Folio asignado</span>
-        <strong class="tabular" id="success-folio">REG-0000</strong>
+        <strong class="tabular" id="success-folio">C-A-001</strong>
       </div>
       <p class="success-meta">
         Registrado el <strong class="tabular" id="success-datetime">—</strong><br>

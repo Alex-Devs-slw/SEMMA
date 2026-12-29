@@ -3,6 +3,7 @@ import {
   CLIENT_ORIGIN_LABELS,
   CLIENT_TYPE_LABELS,
   HANDOVER_ROLE_LABELS,
+  buildDocumentFilename,
   escapeHtml,
   formatDateTime,
   formatMXN,
@@ -20,12 +21,17 @@ import {
   openHandoverPersonModal,
 } from './clientModals.js';
 import { renderVehicleWorkspace } from './vehicleView.js';
-import { buildCartaResponsivaHtml, buildCotizacionPrintHtml } from './printTemplates.js';
+import {
+  buildCartaResponsivaHtml,
+  buildCotizacionPrintHtml,
+  buildOrdenTrabajoPrintHtml,
+} from './printTemplates.js';
 import {
   buildSafeBackupDataset,
   buildSafeCsvString,
   triggerFileDownload,
 } from './exportUtils.js';
+import { initThemeSwitcher } from '../lib/themeSwitcher.js';
 
 // Referencias DOM principales
 const loginView = document.getElementById('admin-login-view');
@@ -70,6 +76,8 @@ const printModalTitle = document.getElementById('print-modal-title');
 const printModalBody = document.getElementById('print-modal-body');
 const printAnnexToggleWrap = document.getElementById('print-id-annex-toggle-wrap');
 const printAnnexToggle = document.getElementById('print-id-annex-toggle');
+const printPricesToggleWrap = document.getElementById('print-prices-toggle-wrap');
+const printPricesToggle = document.getElementById('print-prices-toggle');
 const btnExecutePrint = document.getElementById('btn-execute-print');
 const printStage = document.getElementById('print-stage');
 
@@ -82,6 +90,7 @@ let supabase = null;
 let allClients = [];
 let activeClientId = null;
 let activeVehicleId = null;
+let activeServiceOrderId = null;
 let pendingConfirmFn = null;
 let activePrintContext = null;
 
@@ -146,14 +155,28 @@ async function openLightbox(storagePath, title = 'Documento privado') {
   }
 }
 
-// ==================== Impresión Carta Responsiva & Cotización ====================
+// ==================== Impresión Orden de Trabajo, Carta Responsiva & Cotización ====================
 
 async function renderActivePrintPreview() {
   if (!activePrintContext) return;
-  const { mode, client, vehicle, handoverPersons, quoteItems } = activePrintContext;
+  const { mode, client, vehicle, serviceOrder, handoverPersons, quoteItems } = activePrintContext;
+
+  if (mode === 'orden_trabajo') {
+    const html = buildOrdenTrabajoPrintHtml({
+      client,
+      vehicle,
+      serviceOrder,
+      handoverPersons,
+      quoteItems,
+      showPrices: printPricesToggle.checked,
+    });
+    printModalBody.innerHTML = html;
+    printStage.innerHTML = html;
+    return;
+  }
 
   if (mode === 'cotizacion') {
-    const html = buildCotizacionPrintHtml({ client, vehicle, quoteItems });
+    const html = buildCotizacionPrintHtml({ client, vehicle, serviceOrder, quoteItems });
     printModalBody.innerHTML = html;
     printStage.innerHTML = html;
     return;
@@ -180,6 +203,7 @@ async function renderActivePrintPreview() {
   const html = buildCartaResponsivaHtml({
     client,
     vehicle,
+    serviceOrder,
     handoverPersons,
     includeIdAnnex: includeAnnex,
     signedIdUrls,
@@ -188,15 +212,40 @@ async function renderActivePrintPreview() {
   printStage.innerHTML = html;
 }
 
-async function openPrintDocument(mode, client, vehicle, handoverPersons, quoteItems) {
-  activePrintContext = { mode, client, vehicle, handoverPersons, quoteItems };
-  printModalTitle.textContent =
-    mode === 'carta'
-      ? `Carta Responsiva — ${client.folio} (${vehicle.placas})`
-      : `Cotización — ${client.folio} (${vehicle.placas})`;
+async function openPrintDocument(
+  mode,
+  client,
+  vehicle,
+  serviceOrder,
+  handoverPersons,
+  quoteItems
+) {
+  const folioLabel = serviceOrder?.folio_orden || client.folio;
+  const placasLabel = serviceOrder?.placas_servicio || vehicle.placas;
+  const suggestedFilename = buildDocumentFilename(mode, folioLabel);
+
+  activePrintContext = {
+    mode,
+    client,
+    vehicle,
+    serviceOrder,
+    handoverPersons,
+    quoteItems,
+    suggestedFilename,
+  };
+
+  const titles = {
+    orden_trabajo: `Orden de Trabajo ${folioLabel} — ${placasLabel} (${suggestedFilename}.pdf)`,
+    carta: `Carta Responsiva ${folioLabel} — ${placasLabel} (${suggestedFilename}.pdf)`,
+    cotizacion: `Cotización ${folioLabel} — ${placasLabel} (${suggestedFilename}.pdf)`,
+  };
+  printModalTitle.textContent = titles[mode] || 'Vista previa de impresión';
 
   printAnnexToggle.checked = false;
   printAnnexToggleWrap.hidden = mode !== 'carta' || handoverPersons.length === 0;
+
+  printPricesToggle.checked = false;
+  printPricesToggleWrap.hidden = mode !== 'orden_trabajo';
 
   openModal('print-modal');
   await renderActivePrintPreview();
@@ -212,6 +261,7 @@ function showLoginScreen(errorMsg = '') {
   allClients = [];
   activeClientId = null;
   activeVehicleId = null;
+  activeServiceOrderId = null;
   if (errorMsg) {
     loginAlert.textContent = errorMsg;
     loginAlert.hidden = false;
@@ -258,6 +308,7 @@ async function loadAllClients() {
         handover_persons (*),
         vehicles (
           *,
+          service_orders (*),
           quote_items (*),
           vehicle_attachments (*)
         )
@@ -272,7 +323,7 @@ async function loadAllClients() {
     if (activeClientId) {
       const stillExists = allClients.find((c) => c.id === activeClientId);
       if (stillExists) {
-        await renderClientDossier(stillExists, activeVehicleId);
+        await renderClientDossier(stillExists, activeVehicleId, activeServiceOrderId);
       } else {
         closeClientDossier();
       }
@@ -299,13 +350,20 @@ function renderKpis() {
   const publicCount = allClients.filter((c) => c.origen === 'publico').length;
 
   let vehiclesCount = 0;
-  let activeVehicles = 0;
+  let activeOrders = 0;
+  let totalOrders = 0;
   let grandQuoted = 0;
 
   for (const c of allClients) {
     for (const v of c.vehicles || []) {
       vehiclesCount += 1;
-      if (v.estatus !== 'entregado') activeVehicles += 1;
+      const orders = v.service_orders || [];
+      totalOrders += orders.length;
+      if (orders.length > 0) {
+        activeOrders += orders.filter((o) => o.estatus !== 'entregado').length;
+      } else if (v.estatus !== 'entregado') {
+        activeOrders += 1;
+      }
       grandQuoted += summarizeQuoteItems(v.quote_items || []).gran_total;
     }
   }
@@ -313,7 +371,7 @@ function renderKpis() {
   kpiClients.textContent = String(totalClients);
   kpiClientsBreakdown.textContent = `${particulares} particulares · ${flotillas} flotillas`;
   kpiVehicles.textContent = String(vehiclesCount);
-  kpiVehiclesActive.textContent = `${activeVehicles} activos en taller`;
+  kpiVehiclesActive.textContent = `${totalOrders} órdenes (${activeOrders} activas)`;
   kpiPublic.textContent = String(publicCount);
   kpiQuoted.textContent = formatMXN(grandQuoted, false);
 }
@@ -328,9 +386,18 @@ function getFilteredClients() {
     if (origen !== 'todos' && c.origen !== origen) return false;
     if (!q) return true;
 
-    const vehiclePlates = (c.vehicles || [])
-      .map((v) => `${v.placas || ''} ${v.marca || ''} ${v.modelo || ''}`)
+    const vehicleText = (c.vehicles || [])
+      .map((v) => {
+        const orderText = (v.service_orders || [])
+          .map(
+            (o) =>
+              `${o.folio_orden || ''} ${o.placas_servicio || ''} ${o.tecnico_responsable || ''}`
+          )
+          .join(' ');
+        return `${v.placas || ''} ${v.vin || ''} ${v.marca || ''} ${v.modelo || ''} ${orderText}`;
+      })
       .join(' ');
+
     const haystack = [
       c.folio,
       c.nombre_o_razon_social,
@@ -338,7 +405,7 @@ function getFilteredClients() {
       c.telefono,
       c.correo,
       c.rfc,
-      vehiclePlates,
+      vehicleText,
     ]
       .join(' ')
       .toLowerCase();
@@ -364,6 +431,10 @@ function renderDirectory() {
   directoryTbody.innerHTML = list
     .map((c) => {
       const vehicles = c.vehicles || [];
+      const orderCount = vehicles.reduce(
+        (acc, v) => acc + (v.service_orders ? v.service_orders.length : 0),
+        0
+      );
       const platesPreview = vehicles
         .slice(0, 3)
         .map((v) => v.placas)
@@ -392,7 +463,7 @@ function renderDirectory() {
             <span class="cell-sub">${escapeHtml(c.correo || 'Sin correo')}</span>
           </td>
           <td>
-            <strong class="cell-main tabular">${vehicles.length} unidad${vehicles.length === 1 ? '' : 'es'}</strong>
+            <strong class="cell-main tabular">${vehicles.length} unidad${vehicles.length === 1 ? '' : 'es'} · ${orderCount} OT</strong>
             <span class="cell-sub">${escapeHtml(platesPreview ? `${platesPreview}${extraCount}` : 'Sin vehículos aún')}</span>
           </td>
           <td class="col-right tabular">
@@ -458,7 +529,7 @@ function promptDeleteClientCompletely(client) {
   const vCount = (client.vehicles || []).length;
   openConfirm(
     `Eliminar expediente ${client.folio} (Cancelación ARCO)`,
-    `Se eliminarán primero ${paths.length} archivo(s) privados en Storage (identificaciones, evidencias y comprobantes) y después el cliente "${client.nombre_o_razon_social}" junto con ${vCount} vehículo(s) y sus cotizaciones. Esta acción es irreversible.`,
+    `Se eliminarán primero ${paths.length} archivo(s) privados en Storage (identificaciones, evidencias y comprobantes) y después el cliente "${client.nombre_o_razon_social}" junto con ${vCount} vehículo(s), sus órdenes de trabajo y cotizaciones. Esta acción es irreversible.`,
     async () => {
       await removePrivateObjects(supabase, paths);
       const { error } = await supabase.from('clients').delete().eq('id', client.id);
@@ -472,27 +543,30 @@ function promptDeleteClientCompletely(client) {
 
 // ==================== Vista Expediente Multi-Vehículo ====================
 
-async function openClientDossier(clientId, preferredVehicleId = null) {
+async function openClientDossier(clientId, preferredVehicleId = null, preferredOrderId = null) {
   const client = allClients.find((c) => c.id === clientId);
   if (!client) return;
   activeClientId = client.id;
   directoryView.hidden = true;
   dossierView.hidden = false;
-  await renderClientDossier(client, preferredVehicleId);
+  await renderClientDossier(client, preferredVehicleId, preferredOrderId);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function closeClientDossier() {
   activeClientId = null;
   activeVehicleId = null;
+  activeServiceOrderId = null;
   dossierView.hidden = true;
   directoryView.hidden = false;
   dossierContent.innerHTML = '';
 }
 
-async function renderClientDossier(client, preferredVehicleId = null) {
+async function renderClientDossier(client, preferredVehicleId = null, preferredOrderId = null) {
   const persons = [...(client.handover_persons || [])].sort((a, b) =>
-    (b.created_at || '').localeCompare(a.created_at || '')
+    (b.fecha_entrega_recepcion || b.created_at || '').localeCompare(
+      a.fecha_entrega_recepcion || a.created_at || ''
+    )
   );
   const vehicles = [...(client.vehicles || [])].sort((a, b) =>
     (b.created_at || '').localeCompare(a.created_at || '')
@@ -504,7 +578,18 @@ async function renderClientDossier(client, preferredVehicleId = null) {
     activeVehicleId = vehicles[0]?.id || null;
   }
 
-  // Firmar URLs temporales de identificaciones de handover_persons
+  const activeVehicle = vehicles.find((v) => v.id === activeVehicleId) || null;
+  const activeOrders = activeVehicle ? activeVehicle.service_orders || [] : [];
+
+  if (preferredOrderId && activeOrders.some((o) => o.id === preferredOrderId)) {
+    activeServiceOrderId = preferredOrderId;
+  } else if (!activeOrders.some((o) => o.id === activeServiceOrderId)) {
+    const sorted = [...activeOrders].sort((a, b) =>
+      (b.fecha_ingreso || b.created_at || '').localeCompare(a.fecha_ingreso || a.created_at || '')
+    );
+    activeServiceOrderId = sorted[0]?.id || null;
+  }
+
   let idUrlsMap = new Map();
   const idPaths = persons.flatMap((p) => [p.id_front_path, p.id_back_path]).filter(Boolean);
   if (idPaths.length > 0) {
@@ -604,6 +689,9 @@ async function renderClientDossier(client, preferredVehicleId = null) {
                     <button type="button" class="btn btn-danger-outline btn-sm btn-del-person" data-id="${escapeHtml(p.id)}">Borrar</button>
                   </div>
                 </div>
+                <span class="cell-sub tabular">
+                  <strong>Fecha entrega/recepción:</strong> ${escapeHtml(formatDateTime(p.fecha_entrega_recepcion || p.created_at))}
+                </span>
                 <span class="cell-sub">
                   Términos: ${p.acepta_terminos ? `Aceptados (${escapeHtml(formatDateTime(p.terminos_aceptados_at))})` : 'Pendiente'}
                 </span>
@@ -632,14 +720,14 @@ async function renderClientDossier(client, preferredVehicleId = null) {
       }
     </div>
 
-    <!-- Sección Multi-Vehículo -->
+    <!-- Sección Multi-Vehículo y Órdenes de Trabajo -->
     <div style="margin-top: 1.25rem;">
       <div class="subsection-header">
         <div>
-          <h3>Vehículos del expediente (${vehicles.length})</h3>
-          <span class="cell-sub">Registra y gestiona una o múltiples unidades con su cotización, evidencias y comprobantes.</span>
+          <h3>Vehículos registrados (${vehicles.length})</h3>
+          <span class="cell-sub">Selecciona un vehículo para ver su historial o agregar un nuevo servicio sin volver a capturar VIN, marca, modelo ni año.</span>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-add-vehicle">+ Agregar vehículo</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-add-vehicle">+ Registrar nuevo vehículo</button>
       </div>
 
       ${
@@ -647,14 +735,16 @@ async function renderClientDossier(client, preferredVehicleId = null) {
           ? `
         <div class="vehicle-tabs" role="tablist">
           ${vehicles
-            .map(
-              (v) => `
-            <button type="button" class="vehicle-tab ${v.id === activeVehicleId ? 'active' : ''}" data-vehicle-id="${escapeHtml(v.id)}" role="tab" aria-selected="${v.id === activeVehicleId}">
-              <span class="tabular">${escapeHtml(v.placas)}</span>
-              ${v.marca || v.modelo ? `<span style="opacity:0.78; font-weight:500;">· ${escapeHtml([v.marca, v.modelo].filter(Boolean).join(' '))}</span>` : ''}
-            </button>
-          `
-            )
+            .map((v) => {
+              const otCount = (v.service_orders || []).length;
+              return `
+              <button type="button" class="vehicle-tab ${v.id === activeVehicleId ? 'active' : ''}" data-vehicle-id="${escapeHtml(v.id)}" role="tab" aria-selected="${v.id === activeVehicleId}">
+                <span class="tabular">${escapeHtml(v.placas)}</span>
+                ${v.marca || v.modelo ? `<span style="opacity:0.8; font-weight:500;">· ${escapeHtml([v.marca, v.modelo].filter(Boolean).join(' '))}</span>` : ''}
+                <span class="badge ${v.id === activeVehicleId ? '' : 'badge-dark'}" style="padding:0.1rem 0.4rem;">${otCount} OT</span>
+              </button>
+            `;
+            })
             .join('')}
         </div>
         <div id="active-vehicle-workspace"></div>
@@ -662,7 +752,7 @@ async function renderClientDossier(client, preferredVehicleId = null) {
           : `
         <div class="empty-state">
           <h4>Este expediente aún no tiene vehículos</h4>
-          <p>Haz clic en "+ Agregar vehículo" para capturar placas, kilometraje, combustible, detalles estéticos y cotización.</p>
+          <p>Haz clic en "+ Registrar nuevo vehículo" para dar de alta la unidad y abrir su primera Orden de Trabajo.</p>
         </div>
       `
       }
@@ -748,8 +838,9 @@ async function renderClientDossier(client, preferredVehicleId = null) {
       openModal,
       closeModal,
       showToast,
-      onSaved: async (newVehicleId) => {
+      onSaved: async (newVehicleId, newOrderId) => {
         activeVehicleId = newVehicleId;
+        activeServiceOrderId = newOrderId;
         await loadAllClients();
       },
     });
@@ -758,11 +849,11 @@ async function renderClientDossier(client, preferredVehicleId = null) {
   dossierContent.querySelectorAll('.vehicle-tab').forEach((tab) => {
     tab.addEventListener('click', async () => {
       activeVehicleId = tab.dataset.vehicleId;
-      await renderClientDossier(client, activeVehicleId);
+      activeServiceOrderId = null;
+      await renderClientDossier(client, activeVehicleId, null);
     });
   });
 
-  const activeVehicle = vehicles.find((v) => v.id === activeVehicleId);
   const workspaceEl = dossierContent.querySelector('#active-vehicle-workspace');
   if (activeVehicle && workspaceEl) {
     await renderVehicleWorkspace({
@@ -770,6 +861,7 @@ async function renderClientDossier(client, preferredVehicleId = null) {
       supabase,
       client,
       vehicle: activeVehicle,
+      activeServiceOrderId,
       handoverPersons: persons,
       openModal,
       closeModal,
@@ -777,8 +869,13 @@ async function renderClientDossier(client, preferredVehicleId = null) {
       openLightbox,
       openPrintDocument,
       showToast,
-      onReloadClient: async (nextVehId) => {
+      onSelectServiceOrder: async (orderId) => {
+        activeServiceOrderId = orderId;
+        await renderClientDossier(client, activeVehicle.id, orderId);
+      },
+      onReloadClient: async (nextVehId, nextOrderId = null) => {
         activeVehicleId = nextVehId;
+        activeServiceOrderId = nextOrderId;
         await loadAllClients();
       },
     });
@@ -788,6 +885,11 @@ async function renderClientDossier(client, preferredVehicleId = null) {
 // ==================== Inicialización ====================
 
 async function initAdmin() {
+  initThemeSwitcher({
+    selectEl: document.getElementById('theme-select'),
+    logoEl: document.querySelector('.brand-logo'),
+  });
+
   if (!isSupabaseConfigured) {
     showLoginScreen(
       'Falta configurar VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el archivo .env.'
@@ -797,7 +899,6 @@ async function initAdmin() {
 
   supabase = getAdminSupabase();
 
-  // Cerrar modales
   document.addEventListener('click', (e) => {
     const closeBtn = e.target.closest('[data-close-modal]');
     if (closeBtn) {
@@ -829,7 +930,6 @@ async function initAdmin() {
     }
   });
 
-  // Login submit
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     loginAlert.hidden = true;
@@ -862,19 +962,16 @@ async function initAdmin() {
     }
   });
 
-  // Logout
   btnLogout.addEventListener('click', async () => {
     await supabase.auth.signOut();
     showLoginScreen();
     showToast('Sesión cerrada correctamente.', 'info');
   });
 
-  // Filtros directorio
   adminSearch.addEventListener('input', renderDirectory);
   filterTipo.addEventListener('change', renderDirectory);
   filterOrigen.addEventListener('change', renderDirectory);
 
-  // Botones de acción en directorio
   document.getElementById('btn-new-particular').addEventListener('click', () => {
     openClientFormModal({
       supabase,
@@ -912,8 +1009,14 @@ async function initAdmin() {
     }
     const csv = buildSafeCsvString(allClients);
     const stamp = new Date().toISOString().slice(0, 10);
-    triggerFileDownload(csv, `semma_respaldo_${stamp}.csv`, 'text/csv;charset=utf-8');
-    showToast('CSV exportado (sin imágenes ni URLs privadas).', 'success');
+    const activeClient = activeClientId
+      ? allClients.find((c) => c.id === activeClientId)
+      : null;
+    const filename = activeClient
+      ? `${buildDocumentFilename('respaldo_csv', activeClient.folio)}.csv`
+      : `Respaldo_Clientes_${stamp}.csv`;
+    triggerFileDownload(csv, filename, 'text/csv;charset=utf-8');
+    showToast(`CSV exportado (${filename}).`, 'success');
   });
 
   document.getElementById('btn-export-json').addEventListener('click', () => {
@@ -929,21 +1032,36 @@ async function initAdmin() {
       clientes: buildSafeBackupDataset(allClients),
     };
     const stamp = new Date().toISOString().slice(0, 10);
+    const activeClient = activeClientId
+      ? allClients.find((c) => c.id === activeClientId)
+      : null;
+    const filename = activeClient
+      ? `${buildDocumentFilename('respaldo_json', activeClient.folio)}.json`
+      : `Respaldo_Clientes_${stamp}.json`;
     triggerFileDownload(
       JSON.stringify(payload, null, 2),
-      `semma_respaldo_${stamp}.json`,
+      filename,
       'application/json;charset=utf-8'
     );
-    showToast('JSON exportado (sin imágenes ni URLs privadas).', 'success');
+    showToast(`JSON exportado (${filename}).`, 'success');
   });
 
-  // Impresión
   printAnnexToggle.addEventListener('change', renderActivePrintPreview);
+  printPricesToggle.addEventListener('change', renderActivePrintPreview);
   btnExecutePrint.addEventListener('click', () => {
+    const previousTitle = document.title;
+    if (activePrintContext?.suggestedFilename) {
+      document.title = activePrintContext.suggestedFilename;
+    }
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener('afterprint', restoreTitle);
+    };
+    window.addEventListener('afterprint', restoreTitle);
     window.print();
+    setTimeout(restoreTitle, 1500);
   });
 
-  // Revisar sesión existente al cargar
   const { data } = await supabase.auth.getSession();
   if (data?.session) {
     await verifyAdminAndEnter(data.session);

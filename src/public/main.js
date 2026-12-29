@@ -9,9 +9,11 @@ import {
   isValidEmail,
   isValidRfc,
   normalizePhone10,
+  toDateTimeLocalValue,
 } from '../lib/formatters.js';
 import { compressImageFile } from '../lib/imageCompressor.js';
 import { getLegalModalHtml, SIMPLIFIED_PRIVACY_NOTICE } from '../lib/legalText.js';
+import { initThemeSwitcher } from '../lib/themeSwitcher.js';
 
 const form = document.getElementById('public-registration-form');
 const introEl = document.getElementById('public-intro');
@@ -20,7 +22,7 @@ const successFolio = document.getElementById('success-folio');
 const successDatetime = document.getElementById('success-datetime');
 const configWarning = document.getElementById('config-warning');
 const submitErrorBanner = document.getElementById('submit-error-banner');
-const privacyFootnote = document.getElementById('privacy-footnote');
+const privacyFootnoteText = document.getElementById('privacy-footnote-text');
 
 const cliNombre = document.getElementById('cli-nombre');
 const cliTelefono = document.getElementById('cli-telefono');
@@ -32,6 +34,7 @@ const cliTerminos = document.getElementById('cli-terminos');
 const esMismoCliente = document.getElementById('es-mismo-cliente');
 const perNombre = document.getElementById('per-nombre');
 const perRol = document.getElementById('per-rol');
+const perFecha = document.getElementById('per-fecha');
 const perTerminos = document.getElementById('per-terminos');
 const honeypotInput = document.getElementById('website');
 
@@ -176,6 +179,7 @@ function resetPublicFormCompletely() {
   clearIdSide('front');
   clearIdSide('back');
   perRol.value = 'ambos';
+  perFecha.value = toDateTimeLocalValue(new Date().toISOString());
 }
 
 function validatePublicForm() {
@@ -218,6 +222,11 @@ function validatePublicForm() {
 
   if (!['entrega', 'recibe', 'ambos'].includes(perRol.value)) {
     setFieldError('per-rol', 'Selecciona un rol válido.', perRol);
+    valid = false;
+  }
+
+  if (!perFecha.value || Number.isNaN(new Date(perFecha.value).getTime())) {
+    setFieldError('per-fecha', 'Selecciona una fecha y hora válida de entrega o recepción.', perFecha);
     valid = false;
   }
 
@@ -293,6 +302,7 @@ async function handlePublicSubmit(event) {
     payload.append('es_mismo_cliente', esMismoCliente.checked ? 'true' : 'false');
     payload.append('persona_nombre', perNombre.value.trim());
     payload.append('persona_rol', perRol.value);
+    payload.append('fecha_entrega_recepcion', new Date(perFecha.value).toISOString());
     payload.append('persona_acepta_terminos', 'true');
     payload.append('website', honeypotInput.value || '');
     payload.append('id_front', idFiles.front.file, 'anverso.jpg');
@@ -314,7 +324,7 @@ async function handlePublicSubmit(event) {
     // Limpiar inmediatamente estado local y liberar ObjectURLs de las identificaciones
     resetPublicFormCompletely();
 
-    successFolio.textContent = body.folio || 'REG-0000';
+    successFolio.textContent = body.folio || 'C-A-001';
     successDatetime.textContent = formatDateTime(body.created_at || new Date().toISOString());
 
     form.hidden = true;
@@ -342,8 +352,13 @@ function closeLegalModal() {
 }
 
 function init() {
+  initThemeSwitcher({
+    selectEl: document.getElementById('theme-select'),
+    logoEl: document.querySelector('.brand-logo'),
+  });
   legalModalBody.innerHTML = getLegalModalHtml();
-  privacyFootnote.textContent = SIMPLIFIED_PRIVACY_NOTICE;
+  privacyFootnoteText.textContent = `${SIMPLIFIED_PRIVACY_NOTICE} `;
+  perFecha.value = toDateTimeLocalValue(new Date().toISOString());
 
   if (!isSupabaseConfigured) {
     configWarning.textContent =

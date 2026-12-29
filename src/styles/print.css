@@ -274,6 +274,28 @@
   color: #222222;
 }
 
+.print-tech-notes {
+  min-height: 88px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 19px,
+    #d4d4d4 19px,
+    #d4d4d4 20px
+  );
+  line-height: 20px;
+}
+
+.print-checklist {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 12px;
+  border: 1px solid #888888;
+  padding: 6px 8px;
+  font-size: 9.5px;
+  color: #111111;
+}
+
 @page {
   size: letter portrait;
   margin: 12mm;

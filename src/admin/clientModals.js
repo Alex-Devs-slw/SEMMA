@@ -1,13 +1,20 @@
 import {
   FUEL_LEVELS,
   QUOTE_CATEGORY_LABELS,
+  REPUVE_URL,
+  SERVICE_TYPE_LABELS,
   calculateQuoteItem,
+  copyToClipboard,
   escapeHtml,
   formatBytes,
+  formatKm,
   formatMXN,
   isValidEmail,
   isValidRfc,
+  isValidVin,
   normalizePhone10,
+  normalizeVin,
+  toDateTimeLocalValue,
 } from '../lib/formatters.js';
 import { compressImageFile } from '../lib/imageCompressor.js';
 import {
@@ -249,6 +256,11 @@ export function openHandoverPersonModal({
         </select>
       </div>
 
+      <div class="field col-span-full">
+        <label for="mp-fecha">Fecha y hora de entrega / recepción <span class="req">*</span></label>
+        <input type="datetime-local" id="mp-fecha" required value="${escapeHtml(toDateTimeLocalValue(existingPerson?.fecha_entrega_recepcion || existingPerson?.created_at || new Date().toISOString()))}">
+      </div>
+
       <div class="field">
         <label for="mp-front">Anverso de identificación oficial ${isEdit ? '(opcional para reemplazar)' : '<span class="req">*</span>'}</label>
         <input type="file" id="mp-front" accept="image/jpeg,image/png,image/webp" capture="environment">
@@ -338,10 +350,16 @@ export function openHandoverPersonModal({
 
     const nombre = nombreInput.value.trim();
     const rol = document.getElementById('mp-rol').value;
+    const fechaRaw = document.getElementById('mp-fecha').value;
     const acepta = document.getElementById('mp-terminos').checked;
 
     if (nombre.length < 3) {
       errBox.textContent = 'Ingresa el nombre completo de la persona.';
+      errBox.hidden = false;
+      return;
+    }
+    if (!fechaRaw || Number.isNaN(new Date(fechaRaw).getTime())) {
+      errBox.textContent = 'Selecciona una fecha y hora válida de entrega o recepción.';
       errBox.hidden = false;
       return;
     }
@@ -401,6 +419,7 @@ export function openHandoverPersonModal({
         terminos_aceptados_at: acepta
           ? existingPerson?.terminos_aceptados_at || new Date().toISOString()
           : null,
+        fecha_entrega_recepcion: new Date(fechaRaw).toISOString(),
       };
 
       if (isEdit) {
@@ -416,7 +435,6 @@ export function openHandoverPersonModal({
         if (error) throw error;
       }
 
-      // Borrar fotos reemplazadas en Storage para no dejar huérfanos
       if (oldPathsToCleanup.length > 0) {
         await removePrivateObjects(supabase, oldPathsToCleanup).catch((cleanupErr) =>
           console.warn('No se pudieron limpiar fotos anteriores:', cleanupErr)
@@ -441,8 +459,75 @@ export function openHandoverPersonModal({
   });
 }
 
+function renderVinFieldBlock(prefix, initialVin = '') {
+  return `
+    <div class="field col-span-full">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+        <label for="${prefix}-vin">Número de Identificación Vehicular (VIN / NIV — 17 caracteres)</label>
+        <span class="vin-counter tabular" id="${prefix}-vin-counter">${normalizeVin(initialVin).length}/17</span>
+      </div>
+      <input type="text" id="${prefix}-vin" maxlength="17" minlength="17" value="${escapeHtml(normalizeVin(initialVin))}" placeholder="Ej. 3N1CK3CD5KL000101 (17 caracteres alfanuméricos)" autocomplete="off">
+      <div class="repuve-box">
+        <div class="repuve-box-text">
+          <strong>Consulta de reporte de robo (REPUVE):</strong> copia el VIN de 17 caracteres y abre
+          <a href="${REPUVE_URL}" target="_blank" rel="noopener noreferrer">${REPUVE_URL}</a>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="${prefix}-btn-repuve">
+          Copiar VIN y abrir REPUVE
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function wireVinFieldBlock(prefix, showToast) {
+  const vinInput = document.getElementById(`${prefix}-vin`);
+  const counterEl = document.getElementById(`${prefix}-vin-counter`);
+  const repuveBtn = document.getElementById(`${prefix}-btn-repuve`);
+
+  const syncState = () => {
+    const clean = normalizeVin(vinInput.value).replace(/[^A-Z0-9]/g, '').slice(0, 17);
+    if (vinInput.value !== clean) vinInput.value = clean;
+    const len = clean.length;
+    counterEl.classList.remove('ok', 'warn');
+    vinInput.classList.remove('is-invalid');
+
+    if (len === 0) {
+      counterEl.textContent = '0/17 (opcional)';
+    } else if (len === 17 && isValidVin(clean)) {
+      counterEl.textContent = '17/17 ✓ Válido';
+      counterEl.classList.add('ok');
+    } else {
+      counterEl.textContent = `${len}/17 (debe tener 17 caracteres)`;
+      counterEl.classList.add('warn');
+      vinInput.classList.add('is-invalid');
+    }
+  };
+
+  vinInput.addEventListener('input', syncState);
+  syncState();
+
+  repuveBtn.addEventListener('click', async () => {
+    const clean = normalizeVin(vinInput.value);
+    if (!clean || !isValidVin(clean)) {
+      showToast('Ingresa un VIN válido de 17 caracteres para copiarlo antes de abrir REPUVE.', 'error');
+      vinInput.focus();
+      return;
+    }
+    try {
+      await copyToClipboard(clean);
+      showToast(`VIN ${clean} copiado. Abriendo consulta ciudadana REPUVE...`, 'success');
+    } catch {
+      showToast('Abriendo consulta ciudadana REPUVE...', 'info');
+    }
+    window.open(REPUVE_URL, '_blank', 'noopener,noreferrer');
+  });
+
+  return vinInput;
+}
+
 /**
- * Abre el modal para agregar un nuevo vehículo al expediente del cliente (particular o flotilla).
+ * Registra un vehículo nuevo (datos fijos + primer servicio con Orden de Trabajo OT-XXXX).
  */
 export function openAddVehicleModal({
   supabase,
@@ -456,19 +541,45 @@ export function openAddVehicleModal({
   const personOptions = handoverPersons
     .map(
       (p) =>
-        `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.nombre_completo)}">${escapeHtml(p.nombre_completo)}</option>`
+        `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.nombre_completo)}">${escapeHtml(p.nombre_completo)} (${escapeHtml(p.rol)})</option>`
     )
     .join('');
 
   const bodyHtml = `
     <form id="modal-vehicle-form" class="form-grid-2" novalidate>
+      <div class="col-span-full alert alert-info" style="padding:0.65rem 0.85rem;">
+        Registra los datos fijos del vehículo una sola vez (Marca, Modelo, Año, Color, VIN). Se abrirá automáticamente su primera <strong>Orden de Trabajo (OT-A-001)</strong> y en visitas futuras solo actualizarás kilometraje, placas si cambiaron, detalles estéticos, receptor y técnico responsable.
+      </div>
+
       <div class="field">
-        <label for="mv-placas">Placas <span class="req">*</span></label>
+        <label for="mv-placas">Placas actuales <span class="req">*</span></label>
         <input type="text" id="mv-placas" required maxlength="20" placeholder="Ej. FKP-482-A">
       </div>
 
       <div class="field">
-        <label for="mv-km">Kilometraje (km)</label>
+        <label for="mv-color">Color</label>
+        <input type="text" id="mv-color" maxlength="60" placeholder="Ej. Plata">
+      </div>
+
+      ${renderVinFieldBlock('mv', '')}
+
+      <div class="field">
+        <label for="mv-marca">Marca</label>
+        <input type="text" id="mv-marca" maxlength="80" placeholder="Ej. Nissan">
+      </div>
+
+      <div class="field">
+        <label for="mv-modelo">Modelo</label>
+        <input type="text" id="mv-modelo" maxlength="80" placeholder="Ej. March">
+      </div>
+
+      <div class="field">
+        <label for="mv-anio">Año</label>
+        <input type="number" id="mv-anio" min="1950" max="2035" placeholder="Ej. 2021">
+      </div>
+
+      <div class="field">
+        <label for="mv-km">Kilometraje de ingreso (km)</label>
         <input type="number" id="mv-km" min="0" step="1" placeholder="Ej. 84500">
       </div>
 
@@ -480,48 +591,47 @@ export function openAddVehicleModal({
       </div>
 
       <div class="field">
-        <label for="mv-recibe-select">Persona registrada que recibe listo (opcional)</label>
+        <label for="mv-tecnico">Técnico responsable (Orden de Trabajo)</label>
+        <input type="text" id="mv-tecnico" maxlength="120" placeholder="Ej. Ing. Roberto Martínez">
+      </div>
+
+      <div class="field">
+        <label for="mv-tipo-servicio">Tipo de servicio inicial</label>
+        <select id="mv-tipo-servicio">
+          ${Object.entries(SERVICE_TYPE_LABELS)
+            .map(([val, lbl]) => `<option value="${val}" ${val === 'correctivo' ? 'selected' : ''}>${escapeHtml(lbl)}</option>`)
+            .join('')}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mv-recibe-select">Persona registrada que recibe el vehículo</label>
         <select id="mv-recibe-select">
           <option value="">— Captura libre o seleccionar —</option>
           ${personOptions}
         </select>
       </div>
 
-      <div class="field col-span-full">
+      <div class="field">
         <label for="mv-recibe-nombre">Nombre de quien recibe el vehículo listo</label>
         <input type="text" id="mv-recibe-nombre" maxlength="160" placeholder="Nombre de quien recogerá la unidad">
       </div>
 
       <div class="field col-span-full">
-        <label for="mv-esteticos">Detalles estéticos (rayones, golpes, testigos, inventario)</label>
-        <textarea id="mv-esteticos" rows="3" placeholder="Ej. Rayón leve en fascia trasera, llanta de refacción y gato presentes."></textarea>
+        <label for="mv-falla">Falla reportada / servicio solicitado</label>
+        <textarea id="mv-falla" rows="2" placeholder="Ej. Afinación mayor, revisión de frenos delanteros y alineación."></textarea>
       </div>
 
-      <div class="field">
-        <label for="mv-marca">Marca (opcional)</label>
-        <input type="text" id="mv-marca" maxlength="80" placeholder="Ej. Nissan">
-      </div>
-
-      <div class="field">
-        <label for="mv-modelo">Modelo (opcional)</label>
-        <input type="text" id="mv-modelo" maxlength="80" placeholder="Ej. March">
-      </div>
-
-      <div class="field">
-        <label for="mv-anio">Año (opcional)</label>
-        <input type="number" id="mv-anio" min="1950" max="2035" placeholder="Ej. 2021">
-      </div>
-
-      <div class="field">
-        <label for="mv-color">Color (opcional)</label>
-        <input type="text" id="mv-color" maxlength="60" placeholder="Ej. Plata">
+      <div class="field col-span-full">
+        <label for="mv-esteticos">Detalles estéticos al ingreso (rayones, golpes, testigos, inventario)</label>
+        <textarea id="mv-esteticos" rows="2" placeholder="Ej. Rayón leve en fascia trasera, llanta de refacción y gato presentes."></textarea>
       </div>
 
       <div id="mv-error" class="alert alert-error col-span-full" hidden></div>
 
       <div class="col-span-full" style="display:flex; justify-content:flex-end; gap:0.6rem;">
         <button type="button" class="btn btn-secondary" data-close-modal="form-modal">Cancelar</button>
-        <button type="submit" class="btn btn-primary" id="mv-submit">Registrar vehículo</button>
+        <button type="submit" class="btn btn-primary" id="mv-submit">Registrar vehículo y abrir OT</button>
       </div>
     </form>
   `;
@@ -530,6 +640,7 @@ export function openAddVehicleModal({
 
   const form = document.getElementById('modal-vehicle-form');
   const placasInput = document.getElementById('mv-placas');
+  const vinInput = wireVinFieldBlock('mv', showToast);
   const recibeSelect = document.getElementById('mv-recibe-select');
   const recibeNombre = document.getElementById('mv-recibe-nombre');
   const errBox = document.getElementById('mv-error');
@@ -538,7 +649,6 @@ export function openAddVehicleModal({
   placasInput.addEventListener('input', () => {
     placasInput.value = placasInput.value.toUpperCase();
   });
-
   recibeSelect.addEventListener('change', () => {
     const opt = recibeSelect.selectedOptions[0];
     if (opt && opt.dataset.name) {
@@ -557,40 +667,430 @@ export function openAddVehicleModal({
       return;
     }
 
+    const vinClean = normalizeVin(vinInput.value);
+    if (vinClean && !isValidVin(vinClean)) {
+      errBox.textContent = 'El VIN / Número de Identificación Vehicular debe tener exactamente 17 caracteres alfanuméricos.';
+      errBox.hidden = false;
+      vinInput.focus();
+      return;
+    }
+
     const kmVal = document.getElementById('mv-km').value.trim();
     const anioVal = document.getElementById('mv-anio').value.trim();
+    const kilometraje = kmVal !== '' ? Math.max(0, parseInt(kmVal, 10)) : null;
+    const combustible = document.getElementById('mv-combustible').value;
+    const esteticos = document.getElementById('mv-esteticos').value.trim() || null;
+    const falla = document.getElementById('mv-falla').value.trim() || null;
+    const tecnico = document.getElementById('mv-tecnico').value.trim() || null;
+    const tipoServicio = document.getElementById('mv-tipo-servicio').value;
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Guardando...';
 
     try {
-      const { data, error } = await supabase
+      const { data: vehicle, error: vehErr } = await supabase
         .from('vehicles')
         .insert({
           client_id: client.id,
           placas,
-          kilometraje: kmVal !== '' ? Math.max(0, parseInt(kmVal, 10)) : null,
-          nivel_combustible: document.getElementById('mv-combustible').value,
-          detalles_esteticos: document.getElementById('mv-esteticos').value.trim() || null,
+          kilometraje,
+          nivel_combustible: combustible,
+          detalles_esteticos: esteticos,
           recibe_person_id: recibeSelect.value || null,
           nombre_recibe_listo: recibeNombre.value.trim() || null,
           marca: document.getElementById('mv-marca').value.trim() || null,
           modelo: document.getElementById('mv-modelo').value.trim() || null,
           anio: anioVal !== '' ? parseInt(anioVal, 10) : null,
           color: document.getElementById('mv-color').value.trim() || null,
+          vin: vinInput.value.trim().toUpperCase() || null,
+          falla_reportada: falla,
         })
         .select('id')
         .single();
 
-      if (error) throw error;
-      showToast(`Vehículo ${placas} agregado al expediente.`, 'success');
+      if (vehErr) throw vehErr;
+
+      const { data: order, error: orderErr } = await supabase
+        .from('service_orders')
+        .insert({
+          vehicle_id: vehicle.id,
+          client_id: client.id,
+          placas_servicio: placas,
+          kilometraje,
+          nivel_combustible: combustible,
+          detalles_esteticos: esteticos,
+          recibe_person_id: recibeSelect.value || null,
+          nombre_recibe_listo: recibeNombre.value.trim() || null,
+          tecnico_responsable: tecnico,
+          tipo_servicio: tipoServicio,
+          falla_reportada: falla,
+          estatus: 'en_revision',
+        })
+        .select('id, folio_orden')
+        .single();
+
+      if (orderErr) throw orderErr;
+
+      showToast(`Vehículo ${placas} registrado con Orden de Trabajo ${order.folio_orden}.`, 'success');
       closeModal('form-modal');
-      await onSaved(data.id);
+      await onSaved(vehicle.id, order.id);
     } catch (err) {
       errBox.textContent = err.message || 'No se pudo registrar el vehículo.';
       errBox.hidden = false;
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Registrar vehículo';
+      submitBtn.textContent = 'Registrar vehículo y abrir OT';
+    }
+  });
+}
+
+/**
+ * Edita los datos fijos (identidad permanente) de un vehículo registrado:
+ * Marca, Modelo, Año, Color, VIN y placas actuales de referencia.
+ */
+export function openEditVehicleIdentityModal({
+  supabase,
+  vehicle,
+  openModal,
+  closeModal,
+  showToast,
+  onSaved,
+}) {
+  const bodyHtml = `
+    <form id="modal-veh-id-form" class="form-grid-2" novalidate>
+      <div class="field">
+        <label for="mvi-marca">Marca</label>
+        <input type="text" id="mvi-marca" maxlength="80" value="${escapeHtml(vehicle.marca || '')}">
+      </div>
+      <div class="field">
+        <label for="mvi-modelo">Modelo</label>
+        <input type="text" id="mvi-modelo" maxlength="80" value="${escapeHtml(vehicle.modelo || '')}">
+      </div>
+      <div class="field">
+        <label for="mvi-anio">Año</label>
+        <input type="number" id="mvi-anio" min="1950" max="2035" value="${vehicle.anio ?? ''}">
+      </div>
+      <div class="field">
+        <label for="mvi-color">Color</label>
+        <input type="text" id="mvi-color" maxlength="60" value="${escapeHtml(vehicle.color || '')}">
+      </div>
+      <div class="field">
+        <label for="mvi-placas">Placas actuales <span class="req">*</span></label>
+        <input type="text" id="mvi-placas" required maxlength="20" value="${escapeHtml(vehicle.placas || '')}">
+      </div>
+      ${renderVinFieldBlock('mvi', vehicle.vin || '')}
+
+      <div id="mvi-error" class="alert alert-error col-span-full" hidden></div>
+
+      <div class="col-span-full" style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button type="button" class="btn btn-secondary" data-close-modal="form-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="mvi-submit">Guardar datos fijos</button>
+      </div>
+    </form>
+  `;
+
+  openModal('form-modal', `Datos fijos del vehículo (${vehicle.placas})`, bodyHtml);
+
+  const form = document.getElementById('modal-veh-id-form');
+  const placasInput = document.getElementById('mvi-placas');
+  const vinInput = wireVinFieldBlock('mvi', showToast);
+  const errBox = document.getElementById('mvi-error');
+  const submitBtn = document.getElementById('mvi-submit');
+
+  placasInput.addEventListener('input', () => {
+    placasInput.value = placasInput.value.toUpperCase();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errBox.hidden = true;
+    const placas = placasInput.value.trim().toUpperCase();
+    if (placas.length < 3) {
+      errBox.textContent = 'Las placas son obligatorias.';
+      errBox.hidden = false;
+      return;
+    }
+
+    const vinClean = normalizeVin(vinInput.value);
+    if (vinClean && !isValidVin(vinClean)) {
+      errBox.textContent = 'El VIN / Número de Identificación Vehicular debe tener exactamente 17 caracteres alfanuméricos.';
+      errBox.hidden = false;
+      vinInput.focus();
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Guardando...';
+    try {
+      const anioRaw = document.getElementById('mvi-anio').value.trim();
+      const { error } = await supabase
+        .from('vehicles')
+        .update({
+          marca: document.getElementById('mvi-marca').value.trim() || null,
+          modelo: document.getElementById('mvi-modelo').value.trim() || null,
+          anio: anioRaw !== '' ? parseInt(anioRaw, 10) : null,
+          color: document.getElementById('mvi-color').value.trim() || null,
+          vin: vinInput.value.trim().toUpperCase() || null,
+          placas,
+        })
+        .eq('id', vehicle.id);
+
+      if (error) throw error;
+      showToast('Datos fijos del vehículo actualizados.', 'success');
+      closeModal('form-modal');
+      await onSaved();
+    } catch (err) {
+      errBox.textContent = err.message || 'No se pudieron actualizar los datos fijos.';
+      errBox.hidden = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Guardar datos fijos';
+    }
+  });
+}
+
+/**
+ * Agrega un NUEVO servicio / Orden de Trabajo (OT-XXXX) a un vehículo YA REGISTRADO.
+ * Reutiliza automáticamente Marca, Modelo, Año, Color y VIN sin recapturarlos, y permite
+ * actualizar solo los datos que pudieron cambiar (placas, kilometraje, combustible, detalles
+ * estéticos, persona que entrega/recibe) + técnico responsable.
+ */
+export function openAddServiceOrderModal({
+  supabase,
+  client,
+  vehicle,
+  latestOrder = null,
+  handoverPersons = [],
+  openModal,
+  closeModal,
+  showToast,
+  onSaved,
+}) {
+  const lastPlacas = latestOrder?.placas_servicio || vehicle.placas || '';
+  const lastKm = latestOrder?.kilometraje ?? vehicle.kilometraje;
+  const lastFuel = latestOrder?.nivel_combustible || vehicle.nivel_combustible || '1/2';
+  const lastEsteticos = latestOrder?.detalles_esteticos ?? vehicle.detalles_esteticos ?? '';
+  const lastRecibeId = latestOrder?.recibe_person_id || vehicle.recibe_person_id || '';
+  const lastRecibeNombre = latestOrder?.nombre_recibe_listo || vehicle.nombre_recibe_listo || '';
+  const lastEntregaId = latestOrder?.entrega_person_id || '';
+  const lastEntregaNombre = latestOrder?.nombre_entrega || '';
+
+  const fixedSpecs = [vehicle.marca, vehicle.modelo, vehicle.anio, vehicle.color]
+    .filter(Boolean)
+    .join(' · ');
+
+  const personOptions = (selectedId) =>
+    handoverPersons
+      .map(
+        (p) =>
+          `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.nombre_completo)}" ${selectedId === p.id ? 'selected' : ''}>${escapeHtml(p.nombre_completo)} (${escapeHtml(p.rol)})</option>`
+      )
+      .join('');
+
+  const bodyHtml = `
+    <form id="modal-service-order-form" class="form-grid-2" novalidate>
+      <div class="col-span-full alert alert-info" style="padding:0.75rem 0.9rem;">
+        <strong>Vehículo registrado (sin volver a capturar):</strong><br>
+        ${escapeHtml(fixedSpecs || 'Unidad registrada')} ${vehicle.vin ? `· VIN: <span class="tabular"><strong>${escapeHtml(vehicle.vin)}</strong></span>` : ''}
+        <br><span style="font-size:0.8rem;">Actualiza únicamente lo que haya cambiado desde el último servicio y asigna el técnico responsable para generar una nueva <strong>Orden de Trabajo (OT-A-001)</strong>.</span>
+      </div>
+
+      <div class="field">
+        <label for="mso-placas">Placas actuales <span class="req">*</span></label>
+        <input type="text" id="mso-placas" required maxlength="20" value="${escapeHtml(lastPlacas)}">
+        <span class="field-hint">Prellenado del último servicio (edita solo si cambiaron).</span>
+      </div>
+
+      <div class="field">
+        <label for="mso-km">Nuevo kilometraje (km)</label>
+        <input type="number" id="mso-km" min="0" step="1" value="${lastKm ?? ''}" placeholder="Kilometraje actual">
+        <span class="field-hint">Último registrado: ${escapeHtml(formatKm(lastKm))}</span>
+      </div>
+
+      <div class="field">
+        <label for="mso-combustible">Nivel de combustible</label>
+        <select id="mso-combustible">
+          ${FUEL_LEVELS.map((lvl) => `<option value="${escapeHtml(lvl)}" ${lvl === lastFuel ? 'selected' : ''}>${escapeHtml(lvl)}</option>`).join('')}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mso-tipo">Tipo de servicio <span class="req">*</span></label>
+        <select id="mso-tipo">
+          ${Object.entries(SERVICE_TYPE_LABELS)
+            .map(([val, lbl]) => `<option value="${val}" ${val === 'correctivo' ? 'selected' : ''}>${escapeHtml(lbl)}</option>`)
+            .join('')}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mso-tecnico">Técnico responsable <span class="req">*</span></label>
+        <input type="text" id="mso-tecnico" required maxlength="120" placeholder="Nombre del técnico asignado">
+      </div>
+
+      <div class="field">
+        <label for="mso-entrega-est">Entrega estimada (opcional)</label>
+        <input type="datetime-local" id="mso-entrega-est">
+      </div>
+
+      <div class="field">
+        <label for="mso-entrega-sel">Persona registrada que entrega</label>
+        <select id="mso-entrega-sel">
+          <option value="">— Captura libre o seleccionar —</option>
+          ${personOptions(lastEntregaId)}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mso-entrega-nom">Nombre de quien entrega en este servicio</label>
+        <input type="text" id="mso-entrega-nom" maxlength="160" value="${escapeHtml(lastEntregaNombre)}" placeholder="Opcional si es el mismo titular">
+      </div>
+
+      <div class="field">
+        <label for="mso-recibe-sel">Persona registrada que recibe el vehículo</label>
+        <select id="mso-recibe-sel">
+          <option value="">— Captura libre o seleccionar —</option>
+          ${personOptions(lastRecibeId)}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="mso-recibe-nom">Nombre de quien recibe el vehículo en este servicio</label>
+        <input type="text" id="mso-recibe-nom" maxlength="160" value="${escapeHtml(lastRecibeNombre)}" placeholder="Persona autorizada para recoger la unidad">
+      </div>
+
+      <div class="field col-span-full">
+        <label for="mso-falla">Falla reportada / servicio solicitado <span class="req">*</span></label>
+        <textarea id="mso-falla" rows="2" required placeholder="Describe el trabajo solicitado para esta nueva orden..."></textarea>
+      </div>
+
+      <div class="field col-span-full">
+        <label for="mso-esteticos">Detalles estéticos actuales (rayones, golpes nuevos, testigos, inventario)</label>
+        <textarea id="mso-esteticos" rows="2">${escapeHtml(lastEsteticos)}</textarea>
+      </div>
+
+      <div class="field col-span-full">
+        <label for="mso-notas">Indicaciones internas para el técnico (opcional)</label>
+        <textarea id="mso-notas" rows="2" placeholder="Ej. Revisar ruido en suspensión delantera derecha al frenar, conservar piezas usadas."></textarea>
+      </div>
+
+      <div id="mso-error" class="alert alert-error col-span-full" hidden></div>
+
+      <div class="col-span-full" style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button type="button" class="btn btn-secondary" data-close-modal="form-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="mso-submit">Crear servicio y generar OT</button>
+      </div>
+    </form>
+  `;
+
+  openModal('form-modal', `Nuevo servicio — ${lastPlacas}`, bodyHtml);
+
+  const form = document.getElementById('modal-service-order-form');
+  const placasInput = document.getElementById('mso-placas');
+  const entregaSel = document.getElementById('mso-entrega-sel');
+  const entregaNom = document.getElementById('mso-entrega-nom');
+  const recibeSel = document.getElementById('mso-recibe-sel');
+  const recibeNom = document.getElementById('mso-recibe-nom');
+  const errBox = document.getElementById('mso-error');
+  const submitBtn = document.getElementById('mso-submit');
+
+  placasInput.addEventListener('input', () => {
+    placasInput.value = placasInput.value.toUpperCase();
+  });
+
+  entregaSel.addEventListener('change', () => {
+    const opt = entregaSel.selectedOptions[0];
+    if (opt && opt.dataset.name) entregaNom.value = opt.dataset.name;
+  });
+  recibeSel.addEventListener('change', () => {
+    const opt = recibeSel.selectedOptions[0];
+    if (opt && opt.dataset.name) recibeNom.value = opt.dataset.name;
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errBox.hidden = true;
+
+    const placas = placasInput.value.trim().toUpperCase();
+    const tecnico = document.getElementById('mso-tecnico').value.trim();
+    const falla = document.getElementById('mso-falla').value.trim();
+
+    if (placas.length < 3) {
+      errBox.textContent = 'Indica las placas actuales del vehículo.';
+      errBox.hidden = false;
+      return;
+    }
+    if (tecnico.length < 2) {
+      errBox.textContent = 'Ingresa el nombre del técnico responsable asignado.';
+      errBox.hidden = false;
+      return;
+    }
+    if (falla.length < 3) {
+      errBox.textContent = 'Describe la falla reportada o el servicio solicitado.';
+      errBox.hidden = false;
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Generando Orden de Trabajo...';
+
+    try {
+      const kmRaw = document.getElementById('mso-km').value.trim();
+      const km = kmRaw !== '' ? Math.max(0, parseInt(kmRaw, 10)) : null;
+      const fuel = document.getElementById('mso-combustible').value;
+      const esteticos = document.getElementById('mso-esteticos').value.trim() || null;
+      const estRaw = document.getElementById('mso-entrega-est').value;
+      const nowIso = new Date().toISOString();
+
+      const { data: order, error: orderErr } = await supabase
+        .from('service_orders')
+        .insert({
+          vehicle_id: vehicle.id,
+          client_id: client.id,
+          placas_servicio: placas,
+          kilometraje: km,
+          nivel_combustible: fuel,
+          detalles_esteticos: esteticos,
+          entrega_person_id: entregaSel.value || null,
+          nombre_entrega: entregaNom.value.trim() || null,
+          recibe_person_id: recibeSel.value || null,
+          nombre_recibe_listo: recibeNom.value.trim() || null,
+          tecnico_responsable: tecnico,
+          tipo_servicio: document.getElementById('mso-tipo').value,
+          falla_reportada: falla,
+          notas_internas: document.getElementById('mso-notas').value.trim() || null,
+          estatus: 'en_recepcion',
+          fecha_ingreso: nowIso,
+          fecha_entrega_estimada: estRaw ? new Date(estRaw).toISOString() : null,
+        })
+        .select('id, folio_orden')
+        .single();
+
+      if (orderErr) throw orderErr;
+
+      // Sincronizar snapshot vigente en vehicles (sin alterar marca, modelo, año, color ni VIN)
+      await supabase
+        .from('vehicles')
+        .update({
+          placas,
+          kilometraje: km,
+          nivel_combustible: fuel,
+          detalles_esteticos: esteticos,
+          recibe_person_id: recibeSel.value || null,
+          nombre_recibe_listo: recibeNom.value.trim() || null,
+          falla_reportada: falla,
+          estatus: 'en_recepcion',
+          fecha_ingreso: nowIso,
+          fecha_salida: null,
+        })
+        .eq('id', vehicle.id);
+
+      showToast(`Servicio creado — Orden de Trabajo ${order.folio_orden} lista.`, 'success');
+      closeModal('form-modal');
+      await onSaved(order.id);
+    } catch (err) {
+      errBox.textContent = err.message || 'No se pudo crear la orden de trabajo.';
+      errBox.hidden = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Crear servicio y generar OT';
     }
   });
 }

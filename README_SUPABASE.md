@@ -112,17 +112,33 @@ npm run build
 
 ---
 
-## 5. Despliegue del Frontend (Vercel / Netlify / Cloudflare Pages)
+## 5. Despliegue Manual en Netlify (subiendo archivos sin Git)
 
-El proyecto usa Vite en modo multipágina (`index.html` para `/` y `admin/index.html` para `/admin/`), por lo que funciona directamente sin reglas especiales de reescritura:
+El proyecto ya incluye `public/_redirects`, `public/_headers` y `netlify.toml`, y Vite compila la versión lista para subir dentro de la carpeta **`dist/`**.
 
-- **Build command**: `npm run build`
-- **Output directory**: `dist`
-- **Environment variables** en la plataforma elegida:
-  - `VITE_SUPABASE_URL`
-  - `VITE_SUPABASE_ANON_KEY`
+### Pasos para desplegar manualmente en Netlify:
 
-Al finalizar el despliegue, recuerda ejecutar `supabase secrets set ALLOWED_ORIGIN="https://tu-dominio-productivo"` para restringir CORS en la Edge Function.
+1. Asegúrate de tener tu archivo `.env` local con las llaves **públicas** de Supabase (`VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, nunca `service_role`).
+2. Genera la carpeta lista para producción:
+
+```bash
+npm run build
+```
+
+3. Entra a [app.netlify.com](https://app.netlify.com) e inicia sesión.
+4. Ve a **Sites** → **Add new site** → **Deploy manually** (o arrastra la carpeta directamente en la zona de carga).
+5. **Arrastra y suelta únicamente la carpeta `dist/`** (NO subas `node_modules/`, `.env` ni `supabase/`).
+6. Netlify publicará tu sitio (por ejemplo `https://semma-taller.netlify.app`):
+   - **Portal público:** `https://tu-sitio.netlify.app/`
+   - **Panel administrativo:** `https://tu-sitio.netlify.app/admin/`
+7. *(Recomendado al salir a producción)* Restringe CORS en Supabase:
+   - En **Supabase Dashboard → Edge Functions → Secrets**, crea o edita `ALLOWED_ORIGIN` con tu dominio de Netlify (ej. `https://tu-sitio.netlify.app`).
+   - En **Authentication → URL Configuration**, establece **Site URL** con `https://tu-sitio.netlify.app`.
+
+### Cómo actualizar después de hacer cambios
+Cada vez que modifiques algo en el proyecto, ejecuta nuevamente `npm run build` y arrastra la carpeta `dist/` actualizada en la pestaña **Deploys** de tu sitio en Netlify.
+
+> Si en el futuro conectas el repositorio por Git (Vercel/Netlify/Cloudflare Pages), configura `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en las variables de entorno de la plataforma con build command `npm run build` y publish directory `dist`.
 
 ---
 

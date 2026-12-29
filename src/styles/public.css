@@ -60,8 +60,8 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--ink-950);
-  color: #ffffff;
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
   font-family: var(--font-display);
   font-size: 0.85rem;
   font-weight: 700;
@@ -134,12 +134,12 @@
 .id-upload-box.has-file {
   border-style: solid;
   border-color: var(--ink-800);
-  background: #ffffff;
+  background: var(--surface-card);
 }
 
 .id-upload-box.is-invalid {
   border-color: #b91c1c;
-  background: #fef2f2;
+  background: var(--status-danger-bg);
 }
 
 .id-upload-title {

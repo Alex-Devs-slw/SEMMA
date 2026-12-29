@@ -35,6 +35,14 @@ export const QUOTE_CATEGORY_LABELS = {
   otro: 'Otro',
 };
 
+export const SERVICE_TYPE_LABELS = {
+  correctivo: 'Correctivo',
+  preventivo: 'Preventivo',
+  diagnostico: 'Diagnóstico',
+  garantia: 'Garantía',
+  otro: 'Otro',
+};
+
 export const CLIENT_TYPE_LABELS = {
   particular: 'Particular',
   flotilla: 'Flotilla',
@@ -47,6 +55,8 @@ export const CLIENT_ORIGIN_LABELS = {
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const RFC_REGEX = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
+export const VIN_REGEX = /^[A-Z0-9]{17}$/;
+export const REPUVE_URL = 'https://www2.repuve.gob.mx:8443/ciudadania/';
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -181,9 +191,96 @@ export function isValidRfc(rfc) {
   return RFC_REGEX.test(clean);
 }
 
+export function normalizeVin(raw) {
+  return String(raw || '')
+    .toUpperCase()
+    .replace(/\s+/g, '');
+}
+
+/**
+ * Valida que el VIN / Número de Identificación Vehicular (NIV) tenga exactamente
+ * 17 caracteres alfanuméricos si se proporciona (vacío es permitido cuando es opcional).
+ */
+export function isValidVin(vin) {
+  const clean = normalizeVin(vin);
+  if (!clean) return true;
+  return VIN_REGEX.test(clean);
+}
+
+export async function copyToClipboard(text) {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  if (typeof document !== 'undefined') {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
+  return false;
+}
+
 export function formatBytes(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+const FOLIO_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; // 26 letras sin Ñ
+
+/**
+ * Formatea un número consecutivo (>= 1) con prefijo y serie alfabética sin Ñ:
+ * - 1..999   -> PREFIJO-A-001 .. PREFIJO-A-999
+ * - 1000..1998 -> PREFIJO-B-001 .. PREFIJO-B-999
+ * - Prefijos: 'C' (Particular), 'F' (Flotilla), 'OT' (Orden de Trabajo)
+ */
+export function formatSemmaFolio(prefix, seqNum) {
+  const n = Math.floor(Number(seqNum));
+  if (!Number.isFinite(n) || n < 1) {
+    throw new Error('El número de secuencia debe ser un entero >= 1.');
+  }
+  const zeroBased = n - 1;
+  let seriesIdx = Math.floor(zeroBased / 999);
+  const numInSeries = (zeroBased % 999) + 1;
+
+  let seriesCode = '';
+  while (true) {
+    const rem = seriesIdx % 26;
+    seriesCode = FOLIO_ALPHABET[rem] + seriesCode;
+    seriesIdx = Math.floor(seriesIdx / 26) - 1;
+    if (seriesIdx < 0) break;
+  }
+
+  return `${String(prefix || 'C').trim().toUpperCase()}-${seriesCode}-${String(numInSeries).padStart(3, '0')}`;
+}
+
+/**
+ * Construye el nombre de archivo estándar: <Tipo_de_Documento>_<Numero_de_Registro>
+ * Ejemplos:
+ * - Orden_de_Trabajo_OT-A-001
+ * - Carta_Responsiva_OT-A-001 (o Carta_Responsiva_C-A-001 / Carta_Responsiva_F-A-001)
+ * - Cotizacion_OT-A-001
+ */
+export function buildDocumentFilename(docMode, folio) {
+  const typeMap = {
+    orden_trabajo: 'Orden_de_Trabajo',
+    carta: 'Carta_Responsiva',
+    cotizacion: 'Cotizacion',
+    respaldo_csv: 'Respaldo_Clientes',
+    respaldo_json: 'Respaldo_Clientes',
+  };
+  const docLabel = typeMap[docMode] || String(docMode || 'Documento').trim().replace(/\s+/g, '_');
+  const cleanFolio = String(folio || 'SIN-FOLIO')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '_');
+  return `${docLabel}_${cleanFolio}`;
 }

@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
+  REPUVE_URL,
+  buildDocumentFilename,
   calculateQuoteItem,
+  formatSemmaFolio,
   isValidEmail,
   isValidRfc,
+  isValidVin,
   normalizePhone10,
+  normalizeVin,
   summarizeQuoteItems,
 } from '../src/lib/formatters.js';
 import {
@@ -15,6 +20,7 @@ import {
 import {
   buildCartaResponsivaHtml,
   buildCotizacionPrintHtml,
+  buildOrdenTrabajoPrintHtml,
 } from '../src/admin/printTemplates.js';
 import { getLegalModalHtml, SIMPLIFIED_PRIVACY_NOTICE } from '../src/lib/legalText.js';
 
@@ -93,6 +99,35 @@ describe('Validadores de cliente', () => {
     expect(isValidRfc('SMM010101AB1')).toBe(true);
     expect(isValidRfc('INVALIDO')).toBe(false);
   });
+
+  it('valida VIN de exactamente 17 caracteres alfanuméricos y URL oficial de REPUVE', () => {
+    expect(normalizeVin(' 3n1ck3cd5kl000101 ')).toBe('3N1CK3CD5KL000101');
+    expect(isValidVin('')).toBe(true);
+    expect(isValidVin('3N1CK3CD5KL000101')).toBe(true);
+    expect(isValidVin('3N1CK3CD5KL00010')).toBe(false);
+    expect(isValidVin('3N1CK3CD5KL0001019')).toBe(false);
+    expect(isValidVin('3N1CK3CD5KL00010-')).toBe(false);
+    expect(REPUVE_URL).toBe('https://www2.repuve.gob.mx:8443/ciudadania/');
+  });
+
+  it('genera folios C/F/OT por serie alfabética A-Z sin Ñ cada 999 registros y nombres de archivo estándar', () => {
+    expect(formatSemmaFolio('C', 1)).toBe('C-A-001');
+    expect(formatSemmaFolio('C', 999)).toBe('C-A-999');
+    expect(formatSemmaFolio('C', 1000)).toBe('C-B-001');
+    expect(formatSemmaFolio('F', 1)).toBe('F-A-001');
+    expect(formatSemmaFolio('F', 1998)).toBe('F-B-999');
+    expect(formatSemmaFolio('F', 1999)).toBe('F-C-001');
+    expect(formatSemmaFolio('OT', 1)).toBe('OT-A-001');
+    expect(formatSemmaFolio('C', 14 * 999)).toBe('C-N-999');
+    expect(formatSemmaFolio('C', 14 * 999 + 1)).toBe('C-O-001');
+    expect(formatSemmaFolio('OT', 26 * 999)).toBe('OT-Z-999');
+    expect(formatSemmaFolio('OT', 26 * 999 + 1)).toBe('OT-AA-001');
+
+    expect(buildDocumentFilename('orden_trabajo', 'OT-A-001')).toBe('Orden_de_Trabajo_OT-A-001');
+    expect(buildDocumentFilename('carta', 'C-A-001')).toBe('Carta_Responsiva_C-A-001');
+    expect(buildDocumentFilename('carta', 'F-A-001')).toBe('Carta_Responsiva_F-A-001');
+    expect(buildDocumentFilename('cotizacion', 'OT-A-001')).toBe('Cotizacion_OT-A-001');
+  });
 });
 
 describe('Exportación segura CSV / JSON sin fuga de identificaciones', () => {
@@ -125,13 +160,31 @@ describe('Exportación segura CSV / JSON sin fuga de identificaciones', () => {
         {
           id: 'v1',
           placas: 'FKP-412-A',
+          marca: 'Nissan',
+          modelo: 'March',
+          anio: 2020,
+          vin: '3N1CK3CD5KL000101',
           kilometraje: 65000,
           nivel_combustible: '1/2',
           estatus: 'en_revision',
-          quote_items: [calculateQuoteItem(1000, false)],
+          service_orders: [
+            {
+              id: 'so1',
+              folio_orden: 'OT-0001',
+              tipo_servicio: 'preventivo',
+              tecnico_responsable: 'Ing. Roberto Martínez',
+              placas_servicio: 'FKP-412-B',
+              kilometraje: 72500,
+              nivel_combustible: '3/4',
+              estatus: 'en_reparacion',
+              nombre_recibe_listo: 'Juan Pérez',
+            },
+          ],
+          quote_items: [{ service_order_id: 'so1', ...calculateQuoteItem(1000, false) }],
           vehicle_attachments: [
             {
               id: 'a1',
+              service_order_id: 'so1',
               storage_path: 'evidencias/v1/foto.jpg',
               signedUrl: 'https://example.supabase.co/storage/v1/object/sign/semma-private/secret?token=xyz',
             },
@@ -152,7 +205,9 @@ describe('Exportación segura CSV / JSON sin fuga de identificaciones', () => {
       expect(output).not.toContain('evidencias/');
       expect(output).not.toContain('token=xyz');
       expect(output).toContain('REG-0001');
-      expect(output).toContain('FKP-412-A');
+      expect(output).toContain('OT-0001');
+      expect(output).toContain('Ing. Roberto Martínez');
+      expect(output).toContain('FKP-412-B');
     }
   });
 });
@@ -230,13 +285,89 @@ describe('Plantillas imprimibles y textos legales (LFPDPPP 2025 / 90 días)', ()
     expect(html).toContain('1,740.00');
   });
 
-  it('Aviso de privacidad informa explícitamente resguardo de INE y LFPDPPP 2025', () => {
+  it('Orden de Trabajo incluye folio OT, técnico responsable, datos fijos del vehículo y precios opcionales', () => {
+    const vehicleWithFixed = {
+      ...vehicle,
+      marca: 'Ford',
+      modelo: 'F-150',
+      anio: 2019,
+      color: 'Blanco',
+      vin: '1FTEW1EP7HF000202',
+    };
+    const serviceOrder = {
+      folio_orden: 'OT-0015',
+      placas_servicio: 'EW-9999-Z',
+      kilometraje: 96400,
+      nivel_combustible: '1/4',
+      detalles_esteticos: 'Abolladura nueva en defensa trasera',
+      nombre_recibe_listo: 'Carlos Ruiz',
+      tecnico_responsable: 'Miguel Ángel Torres',
+      tipo_servicio: 'correctivo',
+      estatus: 'en_reparacion',
+      falla_reportada: 'Ruido en baleros delanteros',
+      notas_internas: 'Conservar piezas usadas',
+      fecha_ingreso: '2026-12-28T14:00:00Z',
+    };
+    const quoteItems = [
+      {
+        categoria: 'mano_obra',
+        descripcion: 'Cambio de baleros delanteros',
+        ...calculateQuoteItem(1800, false),
+      },
+    ];
+
+    const shopFloorHtml = buildOrdenTrabajoPrintHtml({
+      client,
+      vehicle: vehicleWithFixed,
+      serviceOrder,
+      quoteItems,
+      showPrices: false,
+    });
+    expect(shopFloorHtml).toContain('OT-0015');
+    expect(shopFloorHtml).toContain('REG-0042');
+    expect(shopFloorHtml).toContain('Miguel Ángel Torres');
+    expect(shopFloorHtml).toContain('1FTEW1EP7HF000202');
+    expect(shopFloorHtml).toContain('EW-9999-Z');
+    expect(shopFloorHtml).toContain('96,400 km');
+    expect(shopFloorHtml).toContain('Carlos Ruiz');
+    expect(shopFloorHtml).not.toContain('2,088.00');
+
+    const adminCopyHtml = buildOrdenTrabajoPrintHtml({
+      client,
+      vehicle: vehicleWithFixed,
+      serviceOrder,
+      quoteItems,
+      showPrices: true,
+    });
+    expect(adminCopyHtml).toContain('2,088.00');
+  });
+
+  it('Aviso de privacidad integral y simplificado cumplen requisitos obligatorios de la LFPDPPP 2025 (DOF 14-11-2025)', () => {
     const legal = getLegalModalHtml();
-    expect(legal).toContain('LFPDPPP');
-    expect(legal).toContain('Secretaría Anticorrupción y Buen Gobierno');
-    expect(legal).toContain('20 días hábiles');
-    expect(legal).toContain('15 días hábiles');
+    // Art. 15 Fr. I–VI
+    expect(legal).toContain('DOF 20-03-2025');
+    expect(legal).toContain('DOF 14-11-2025');
+    expect(legal).toContain('NO recaba ni trata datos personales sensibles'); // Art. 15 fr. II
+    expect(legal).toContain('Finalidades primarias'); // Art. 15 fr. III
+    expect(legal).toContain('Finalidades secundarias'); // Art. 15 fr. III
+    expect(legal).toContain('Listado Interno de Exclusión'); // Art. 15 fr. IV
+    expect(legal).toContain('20 días hábiles'); // Art. 31
+    expect(legal).toContain('15 días hábiles'); // Art. 31 / Art. 40
+    expect(legal).toContain('gratuito'); // Art. 34
+    expect(legal).toContain('Cambios al Aviso de Privacidad'); // Art. 15 fr. VI
+    // Arts. 19, 20, 24, 29, 35, 36 y 40
+    expect(legal).toContain('vulneración de seguridad'); // Art. 19
+    expect(legal).toContain('confidencialidad'); // Art. 20
+    expect(legal).toContain('periodo de bloqueo'); // Art. 24
+    expect(legal).toContain('Responsable de Datos Personales'); // Art. 29
+    expect(legal).toContain('Cláusula de transferencia'); // Art. 35
+    expect(legal).toContain('Art. 36'); // Art. 36
+    expect(legal).toContain('Secretaría Anticorrupción y Buen Gobierno'); // Art. 2 fr. XV / Art. 38
     expect(legal).toContain('anverso y reverso');
+    // Art. 16 Fr. II (Aviso simplificado)
+    expect(SIMPLIFIED_PRIVACY_NOTICE).toContain('Art. 16 fr. II');
+    expect(SIMPLIFIED_PRIVACY_NOTICE).toContain('NO se recaban datos personales sensibles');
+    expect(SIMPLIFIED_PRIVACY_NOTICE).toContain('Limitar uso/divulgación');
     expect(SIMPLIFIED_PRIVACY_NOTICE).toContain('Secretaría Anticorrupción y Buen Gobierno');
   });
 });

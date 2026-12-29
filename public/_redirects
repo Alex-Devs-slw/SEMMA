@@ -1,0 +1,2 @@
+# Redirige /admin sin barra final hacia /admin/ (sirve /admin/index.html)
+/admin  /admin/  301!
