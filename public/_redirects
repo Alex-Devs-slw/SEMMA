@@ -1,2 +1,3 @@
-# Redirige /admin sin barra final hacia /admin/ (sirve /admin/index.html)
-/admin  /admin/  301!
+# Netlify sirve automáticamente dist/admin/index.html en /admin y /admin/.
+# No usar una regla forzada como "/admin /admin/ 301!" porque Netlify ignora la barra final
+# al evaluar coincidencias y eso genera un bucle infinito (ERR_TOO_MANY_REDIRECTS).

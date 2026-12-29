@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   REPUVE_URL,
+  SHOP_INFO,
   buildDocumentFilename,
   calculateQuoteItem,
   formatSemmaFolio,
@@ -233,7 +234,7 @@ describe('Plantillas imprimibles y textos legales (LFPDPPP 2025 / 90 días)', ()
     fecha_ingreso: '2026-12-24T12:00:00Z',
   };
 
-  it('Carta Responsiva incluye 90 días de garantía, logotipo, teléfono y anexo opcional', () => {
+  it('Carta Responsiva incluye garantías, políticas de servicio, correo, logotipo, teléfono y anexo opcional', () => {
     const withoutAnnex = buildCartaResponsivaHtml({
       client,
       vehicle,
@@ -243,7 +244,10 @@ describe('Plantillas imprimibles y textos legales (LFPDPPP 2025 / 90 días)', ()
     });
 
     expect(withoutAnnex).toContain('90 días naturales');
-    expect(withoutAnnex).not.toContain('30 días');
+    expect(withoutAnnex).toContain('servicios de mantenimiento solo será aplicable en los <strong>30 días</strong>');
+    expect(withoutAnnex).toContain('$300.00 (trescientos pesos moneda nacional)');
+    expect(withoutAnnex).toContain('piezas o refacciones eléctricas');
+    expect(withoutAnnex).toContain('semma.emh.63@gmail.com');
     expect(withoutAnnex).toContain('logo_editado.jpeg');
     expect(withoutAnnex).toContain('812.323.8270');
     expect(withoutAnnex).toContain('Secretaría Anticorrupción y Buen Gobierno');
@@ -282,6 +286,9 @@ describe('Plantillas imprimibles y textos legales (LFPDPPP 2025 / 90 días)', ()
     });
     expect(html).toContain('Esta cotización no sustituye factura fiscal (CFDI)');
     expect(html).toContain('90 días naturales');
+    expect(html).toContain('$300.00 (trescientos pesos moneda nacional)');
+    expect(html).toContain('piezas o refacciones eléctricas');
+    expect(html).toContain('semma.emh.63@gmail.com');
     expect(html).toContain('1,740.00');
   });
 
@@ -342,8 +349,18 @@ describe('Plantillas imprimibles y textos legales (LFPDPPP 2025 / 90 días)', ()
     expect(adminCopyHtml).toContain('2,088.00');
   });
 
-  it('Aviso de privacidad integral y simplificado cumplen requisitos obligatorios de la LFPDPPP 2025 (DOF 14-11-2025)', () => {
+  it('Aviso de privacidad integral, políticas de servicio y datos de contacto cumplen requisitos vigentes', () => {
+    expect(SHOP_INFO.email).toBe('semma.emh.63@gmail.com');
+    expect(SHOP_INFO.hours).toBe('Lunes a viernes 9:00–18:00 h');
+    expect(SHOP_INFO.hours.toLowerCase()).not.toContain('sábado');
+
     const legal = getLegalModalHtml();
+    expect(legal).toContain('semma.emh.63@gmail.com');
+    expect(legal).toContain('Lunes a viernes 9:00–18:00 h');
+    expect(legal.toLowerCase()).not.toContain('sábado');
+    expect(legal).toContain('servicios de mantenimiento solo será aplicable en los <strong>30 días</strong>');
+    expect(legal).toContain('$300.00 (trescientos pesos moneda nacional)');
+    expect(legal).toContain('piezas o refacciones eléctricas');
     // Art. 15 Fr. I–VI
     expect(legal).toContain('DOF 20-03-2025');
     expect(legal).toContain('DOF 14-11-2025');
